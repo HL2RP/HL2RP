@@ -10,9 +10,6 @@
 #pragma once
 #endif
 
-#ifdef HL2RP
-#include <hl2rp_property.h>
-#endif // HL2RP
 
 class CBaseButton : public DOOR_BASECLASS(CBaseToggle)
 {
