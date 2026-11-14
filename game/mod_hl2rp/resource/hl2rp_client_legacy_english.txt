@@ -23,6 +23,7 @@
 		"HL2RP_Dispenser_Unlock"			"Press {+reload} twice to unlock it"
 		"HL2RP_Dispenser_Unlocked"			"A Dispenser has been unlocked!\nFollow the beam to find it"
 		"HL2RP_Dispenser_UseHint"			"Press {+use} to interact with it"
+		"HL2RP_Door_Close_Exploit_Warning"	"Close denied - Please, don't exploit the Door!"
 		"HL2RP_Duration_HHMMSS"				"%1h %2m %3ss"
 		"HL2RP_Far_From_Entity"				"You are too far from the Entity"
 		"HL2RP_House_Bought"				"You've bought House %1 for %2. You can now manage it from the Menu."

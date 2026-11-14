@@ -46,6 +46,11 @@
 #include "nav_mesh/tf_nav_mesh.h"
 #endif
 
+#ifdef HL2RP
+#include <hl2_roleplayer.h>
+#include <in_buttons.h>
+#endif // HL2RP
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -3577,7 +3582,9 @@ END_DATADESC()
 IMPLEMENT_SERVERCLASS_ST(CBasePropDoor, DT_BasePropDoor)
 #ifdef HL2RP_FULL
 SendPropDataTable(SENDINFO_DT(mPropertyDoorData), &REFERENCE_SEND_TABLE(DT_HL2RP_PropertyDoorData)),
-SendPropBool(SENDINFO(m_bLocked))
+SendPropBool(SENDINFO(m_bLocked)),
+SendPropInt(SENDINFO(m_eDoorState)),
+SendPropEHandle(SENDINFO(m_hMaster))
 #endif // HL2RP_FULL
 END_SEND_TABLE()
 
@@ -3722,7 +3729,11 @@ void CBasePropDoor::HandleAnimEvent(animevent_t *pEvent)
 {
 	// Opening is called here via an animation event if the open sequence has one,
 	// otherwise it is called immediately when the open sequence is set.
-	if (pEvent->event == AE_DOOR_OPEN)
+	if (pEvent->event == AE_DOOR_OPEN
+#ifdef HL2RP
+		&& GetMaster() == NULL // Prevent slaves being activated twice from both sequence and default USE chain, de-syncing
+#endif // HL2RP
+		)
 	{
 		DoorActivate();
 	}
@@ -3926,7 +3937,8 @@ void CBasePropDoor::OnUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 			m_hActivator = pActivator;
 
 			PlayLockSounds(this, &m_ls, FALSE, FALSE);
-			int nSequence = SelectWeightedSequence((Activity)ACT_DOOR_OPEN);
+			Activity activity = (Activity)ACT_DOOR_OPEN;
+			int nSequence = SelectWeightedSequence(activity);
 			PropSetSequence(nSequence);
 
 			if ((nSequence == -1) || !HasAnimEvent(nSequence, AE_DOOR_OPEN))
@@ -3934,9 +3946,25 @@ void CBasePropDoor::OnUse( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 				// No open anim event, we need to open the door here.
 				DoorActivate();
 			}
+
+#ifdef HL2RP
+			// Play open animation on children as well
+			for (auto& slave : m_hDoorList)
+			{
+				if (slave != NULL)
+				{
+					nSequence = slave->SelectWeightedSequence(activity);
+					slave->PropSetSequence(nSequence);
+				}
+			}
+#endif // HL2RP
 		}
 	}
-	else if ( IsDoorOpening() && HasSpawnFlags(SF_DOOR_USE_CLOSES) )
+	else if ( IsDoorOpening() && HasSpawnFlags(SF_DOOR_USE_CLOSES)
+#ifdef HL2RP
+		&& !mPropertyDoorData.BlockDoorCloseSpam(m_hActivator, pActivator)
+#endif // HL2RP
+		)
 	{
 		// We've been used while opening, close.
 		m_hActivator = pActivator;
@@ -4086,7 +4114,7 @@ bool CBasePropDoor::DoorActivate( void )
 //-----------------------------------------------------------------------------
 // Purpose: Starts the door opening.
 //-----------------------------------------------------------------------------
-void CBasePropDoor::DoorOpen(CBaseEntity *pOpenAwayFrom)
+void CBasePropDoor::DoorOpen(CBaseEntity *pOpenAwayFrom, float speedRatio)
 {
 	// Don't bother if we're already doing this
 	if ( IsDoorOpen() || IsDoorOpening() )
@@ -4114,7 +4142,7 @@ void CBasePropDoor::DoorOpen(CBaseEntity *pOpenAwayFrom)
 	SetMoveDone(&CBasePropDoor::DoorOpenMoveDone);
 
 	// Virtual function that starts the door moving for whatever type of door this is.
-	BeginOpening(pOpenAwayFrom);
+	BeginOpening(pOpenAwayFrom, speedRatio);
 
 	m_OnOpen.FireOutput(this, this);
 
@@ -4134,10 +4162,16 @@ void CBasePropDoor::DoorOpen(CBaseEntity *pOpenAwayFrom)
 			{
 				// If the door isn't already moving, get it moving
 				pLinkedDoor->m_hActivator = m_hActivator;
-				pLinkedDoor->DoorOpen( pOpenAwayFrom );
+				pLinkedDoor->DoorOpen( pOpenAwayFrom, speedRatio );
 			}
 		}
 	}
+}
+
+void CBasePropDoor::MoveDone()
+{
+	BaseClass::MoveDone();
+	m_hActivator.Term(); // Moved from default Open/Close finish callbacks
 }
 
 //-----------------------------------------------------------------------------
@@ -4179,8 +4213,6 @@ void CBasePropDoor::DoorOpenMoveDone(void)
 
 	// Let the leaf class do its thing.
 	OnDoorOpened();
-
-	m_hActivator = NULL;
 }
 
 
@@ -4283,8 +4315,6 @@ void CBasePropDoor::DoorCloseMoveDone(void)
 
 	// Let the leaf class do its thing.
 	OnDoorClosed();
-
-	m_hActivator = NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -4322,6 +4352,7 @@ void CBasePropDoor::MasterStartBlocked( CBaseEntity *pOther )
 //-----------------------------------------------------------------------------
 void CBasePropDoor::StartBlocked( CBaseEntity *pOther )
 {
+	BaseClass::StartBlocked(pOther); // For HL2RP
 	m_bFirstBlocked = true;
 
 	if ( GetMaster() != NULL )
@@ -4693,7 +4724,7 @@ public:
 
 	void	Spawn( void );
 	void	MoveDone( void );
-	void	BeginOpening(CBaseEntity *pOpenAwayFrom);
+	void	BeginOpening(CBaseEntity *pOpenAwayFrom, float speedRatio);
 	void	BeginClosing( void );
 	void	OnRestore( void );
 
@@ -4722,6 +4753,9 @@ public:
 	DECLARE_DATADESC();
 
 private:
+#ifdef HL2RP
+	void TraceAttack(const CTakeDamageInfo&, const Vector&, trace_t*, CDmgAccumulator*) OVERRIDE;
+#endif // HL2RP
 
 	bool	IsHingeOnLeft();
 
@@ -5215,7 +5249,7 @@ void CPropDoorRotating::AngularMove(const QAngle &vecDestAngle, float flSpeed)
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CPropDoorRotating::BeginOpening(CBaseEntity *pOpenAwayFrom)
+void CPropDoorRotating::BeginOpening(CBaseEntity *pOpenAwayFrom, float speedRatio)
 {
 	// Determine the direction to open.
 	QAngle angOpen = m_angRotationOpenForward;
@@ -5319,7 +5353,7 @@ void CPropDoorRotating::BeginOpening(CBaseEntity *pOpenAwayFrom)
 		}
 	}
 
-	AngularMove(angOpen, m_flSpeed);
+	AngularMove(angOpen, m_flSpeed * speedRatio);
 }
 
 
@@ -5468,6 +5502,52 @@ void CPropDoorRotating::InputSetRotationDistance( inputdata_t &inputdata )
 	CalculateDoorVolume( GetLocalAngles(), m_angRotationOpenForward, &m_vecForwardBoundsMin, &m_vecForwardBoundsMax );
 	CalculateDoorVolume( GetLocalAngles(), m_angRotationOpenBack, &m_vecBackBoundsMin, &m_vecBackBoundsMax );
 }
+
+#ifdef HL2RP
+void CPropDoorRotating::TraceAttack(const CTakeDamageInfo& info, const Vector& direction, trace_t* pTrace, CDmgAccumulator*)
+{
+	// Simulate a raiding (banging door)
+	CBasePropDoor* pMainDoor = GetMainDoor();
+	CHL2Roleplayer* pPlayer = ToHL2Roleplayer(info.GetAttacker());
+
+	if (IsDoorClosed() && pPlayer != NULL
+		&& pPlayer->CanBangDoor(pMainDoor, info.GetWeapon()) && FBitSet(pPlayer->m_nButtons, IN_ATTACK2))
+	{
+		// Make analogous space checks to normal usage handling
+		doorCheck_e checkDir = DOOR_CHECK_FORWARD;
+		Vector forward, delta = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+		GetVectors(&forward, NULL, NULL);
+		vec_t dot = forward.Dot(delta);
+
+		if (m_eOpenDirection == DOOR_ROTATING_OPEN_BOTH_WAYS)
+		{
+			if (dot > 0.0f)
+			{
+				checkDir = DOOR_CHECK_BACKWARD;
+			}
+		}
+		else if (m_eOpenDirection == DOOR_ROTATING_OPEN_FORWARD ? (dot > 0.0f) : (dot < 0.0f))
+		{
+			return; // Move direction wouldn't go along the hit. Stop.
+		}
+
+		EHANDLE oldActivator = m_hActivator;
+		m_hActivator = pPlayer; // Required for CheckDoorClear trace (ignored entity), too
+
+		if (!CheckDoorClear(checkDir))
+		{
+			m_hActivator = oldActivator;
+			return;
+		}
+
+		// Open instantly with temporal bang speed (not calling Use, as open animation is unneeded).
+		// Act on main door, as usual (slaves will be opened, too, with the same speed ratio).
+		pMainDoor->DoorOpen(pPlayer, HL2RP_DOOR_BANG_SPEED_RATIO);
+
+		UTIL_MakeDoorBangEffects(this, pPlayer, direction, pTrace); // Finish up
+	}
+}
+#endif // HL2RP
 
 // Debug sphere
 class CPhysSphere : public CPhysicsProp

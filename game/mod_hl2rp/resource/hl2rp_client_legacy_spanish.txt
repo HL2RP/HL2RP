@@ -22,6 +22,7 @@
 		"HL2RP_Dispenser_Unlock"			"Pulsa {+reload} dos veces para desbloquearlo"
 		"HL2RP_Dispenser_Unlocked"			"¡Un Dispensador ha sido desbloqueado!\nSigue la línea para encontrarlo"
 		"HL2RP_Dispenser_UseHint"			"Pulsa {+use} para interactuar con él"
+		"HL2RP_Door_Close_Exploit_Warning"	"Cierre denegado - ¡Por favor, no abuses de la Puerta!"
 		"HL2RP_Far_From_Entity"				"Estás demasiado alejado/a de la Entidad"
 		"HL2RP_House_Bought"				"Has comprado la Casa %1 por %2. Ahora puedes gestionarla desde el Menú."
 		"HL2RP_House_ForSale"				"Esta Casa está a la venta. Precio: %1"
