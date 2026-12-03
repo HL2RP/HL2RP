@@ -18,6 +18,7 @@
 #else
 #include <c_hl2_roleplayer.h>
 #include <c_hl2rp_gamerules.h>
+#include <engine/IEngineSound.h>
 #include <prediction.h>
 #endif // GAME_DLL
 #endif // HL2RP_CLIENT_OR_LEGACY
@@ -312,6 +313,8 @@ void CHL2Roleplayer::GetMainHUD(CLocalizeFmtStr<>& dest)
 }
 #endif // HL2RP_CLIENT_OR_LEGACY
 
+// NOTE: This is currently fully shared between both full/legacy server builds and client.
+// Thus, a shared call in HL2RP_FULL would result in a duplicate playback.
 void CBaseHL2Roleplayer::EmitLocalSound(const char* pName, bool overwrite)
 {
 #ifdef CLIENT_DLL
@@ -323,7 +326,11 @@ void CBaseHL2Roleplayer::EmitLocalSound(const char* pName, bool overwrite)
 			StopSound(pName);
 		}
 
+		// Use the EmitSound_t overload since it supports both raw/script soundnames.
+		// Then, pass SOUND_FROM_LOCAL_PLAYER to prevent certain volume issues (see custom CSoundEmitterSystem::FixLocalSoundParams).
+		EmitSound_t params;
+		params.m_pSoundName = pName;
 		CSingleUserRecipientFilter filter(this);
-		EmitSound(filter, GetSoundSourceIndex(), pName);
+		EmitSound(filter, SOUND_FROM_LOCAL_PLAYER, params);
 	}
 }
