@@ -487,6 +487,10 @@ public:
 			params.volume = ep.m_flVolume;
 		}
 
+#ifdef HL2RP
+		FixLocalSoundParams(filter, entindex, params);
+#endif // HL2RP
+
 #if !defined( CLIENT_DLL )
 		bool bSwallowed = CEnvMicrophone::OnSoundPlayed( 
 			entindex, 
@@ -562,6 +566,11 @@ public:
 			  Q_stristr( ep.m_pSoundName, ".mp3" ) || 
 			  ep.m_pSoundName[0] == '!' ) )
 		{
+#ifdef HL2RP
+			CSoundParameters params;
+			FixLocalSoundParams(filter, entindex, params);
+#endif // HL2RP
+
 #if !defined( CLIENT_DLL )
 			bool bSwallowed = CEnvMicrophone::OnSoundPlayed( 
 				entindex, 
@@ -954,6 +963,20 @@ public:
 			EmitAmbientSound( entindex, origin, pSample, volume, flags, pitch, soundtime, duration );
 		}
 	}
+
+private:
+#ifdef HL2RP
+	// Resets certain data for correct emission with special local entindex values, solving volume consistency issues.
+	// NOTE: If not restoring the actual client index (and just calling the engine), SNDLVL_NONE is needed to produce any volume at all.
+	void FixLocalSoundParams(const IRecipientFilter& filter, int& entIndex, CSoundParameters& params)
+	{
+		if ((entIndex == SOUND_FROM_LOCAL_PLAYER || entIndex == SOUND_FROM_UI_PANEL) && filter.GetRecipientCount() > 0)
+		{
+			entIndex = filter.GetRecipientIndex(0); // Restore original index to prevent volume being altered from current environment sounds
+			params.soundlevel = SNDLVL_NONE; // Prevent C_BaseEntity::GetSoundSpatialization from changing volume according to player model radius
+		}
+	}
+#endif // HL2RP
 };
 
 static CSoundEmitterSystem g_SoundEmitterSystem( "CSoundEmitterSystem" );
