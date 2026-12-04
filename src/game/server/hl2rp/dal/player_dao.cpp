@@ -23,19 +23,20 @@ public:
 	CSQLPlayerMainTableSetupDTO() : CSQLTableSetupDTO(PLAYER_DAO_MAIN_COLLECTION_NAME)
 	{
 		mPrimaryKeyColumnIndices.AddToTail(CreateUInt64Column(IDTO_PRIMARY_COLUMN_NAME));
-		CreateVarCharColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Name], MAX_PLAYER_NAME_LENGTH);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Seconds]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Pocket]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Crime]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Faction]);
-		CreateTextColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Job]);
-		CreateTextColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::ModelGroup]);
-		CreateTextColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::ModelAlias]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Health]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::Armor]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::AccessFlags]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::MiscFlags]);
-		CreateIntColumn(gPlayerDatabasePropNames[EPlayerDatabasePropType::LearnedHUDHints]);
+		CreateVarCharColumn(gPlayerDBPropNames[EPlayerDBPropType::Name], MAX_PLAYER_NAME_LENGTH);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::LastSeenTime]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::Seconds]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::Pocket]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::Crime]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::Faction]);
+		CreateTextColumn(gPlayerDBPropNames[EPlayerDBPropType::Job]);
+		CreateTextColumn(gPlayerDBPropNames[EPlayerDBPropType::ModelGroup]);
+		CreateTextColumn(gPlayerDBPropNames[EPlayerDBPropType::ModelAlias]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::Health]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::Armor]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::AccessFlags]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::MiscFlags]);
+		CreateIntColumn(gPlayerDBPropNames[EPlayerDBPropType::LearnedHUDHints]);
 	}
 };
 
@@ -68,32 +69,34 @@ REGISTER_SQL_TABLE_SETUP_DTO_FACTORY(CSQLPlayerMainTableSetupDTO)
 REGISTER_SQL_TABLE_SETUP_DTO_FACTORY(CSQLPlayerAmmoTableSetupDTO)
 REGISTER_SQL_TABLE_SETUP_DTO_FACTORY(CSQLPlayerWeaponTableSetupDTO)
 
-CPlayerLoadDAO::CPlayerLoadDAO(CBasePlayer* pPlayer) : mSteamIdNumber(pPlayer->GetSteamIDAsUInt64())
+CPlayerLoadDAO::CPlayerLoadDAO(CBasePlayer* pPlayer) : mSteamIdNum(pPlayer->GetSteamIDAsUInt64())
 {
 	mQueryDatabase.CreateCollection(PLAYER_DAO_MAIN_COLLECTION_NAME)
-		->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, mSteamIdNumber);
+		->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, mSteamIdNum);
 	mQueryDatabase.CreateCollection(PLAYER_DAO_AMMO_COLLECTION_NAME)
-		->AddIndexField(PLAYER_DAO_ID_FOREIGN_COLUMN, mSteamIdNumber);
+		->AddIndexField(PLAYER_DAO_ID_FOREIGN_COLUMN, mSteamIdNum);
 	mQueryDatabase.CreateCollection(PLAYER_DAO_WEAPON_COLLECTION_NAME)
-		->AddIndexField(PLAYER_DAO_ID_FOREIGN_COLUMN, mSteamIdNumber);
+		->AddIndexField(PLAYER_DAO_ID_FOREIGN_COLUMN, mSteamIdNum);
 }
 
 bool CPlayerLoadDAO::MergeFrom(IDAO* pDAO)
 {
-	return (pDAO->As(this)->mSteamIdNumber == mSteamIdNumber);
+	return (pDAO->As(this)->mSteamIdNum == mSteamIdNum);
 }
 
 void CPlayerLoadDAO::HandleCompletion()
 {
-	CHL2Roleplayer* pPlayer = ToHL2Roleplayer(UTIL_PlayerBySteamID(mSteamIdNumber));
+	CHL2Roleplayer* pPlayer = ToHL2Roleplayer(UTIL_PlayerBySteamID(mSteamIdNum));
 
 	if (pPlayer == NULL || pPlayer->mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsLoaded))
 	{
 		return;
 	}
 
-	bool updateMainData = pPlayer->mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::UpdateMainDataOnLoaded);
+	long curTime;
+	VCRHook_Time(&curTime);
 	CRecordListDTO* pMainData = mResultDatabase.GetList(PLAYER_DAO_MAIN_COLLECTION_NAME);
+	bool updateMainData = pPlayer->mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::UpdateMainDataOnLoaded);
 
 	if (pMainData->IsEmpty())
 	{
@@ -103,18 +106,18 @@ void CPlayerLoadDAO::HandleCompletion()
 	else
 	{
 		CFieldDictionaryDTO& mainData = pMainData->Head();
-		pPlayer->mSeconds += mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Seconds]);
-		pPlayer->mPocket.mAmount += mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Pocket]);
-		pPlayer->mCrime += mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Crime]);
-		int faction = Clamp(mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Faction]),
+		pPlayer->mSeconds += mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::Seconds]);
+		pPlayer->mPocket.mAmount += mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::Pocket]);
+		pPlayer->mCrime += mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::Crime]);
+		int faction = Clamp(mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::Faction]),
 			0, EFaction::_Count - 1), jobHealth = 0;
-		pPlayer->mAccessFlags.SetFlag(mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::AccessFlags]));
-		pPlayer->mMiscFlags.SetFlag(mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::MiscFlags]));
+		pPlayer->mAccessFlags.SetFlag(mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::AccessFlags]));
+		pPlayer->mMiscFlags.SetFlag(mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::MiscFlags]));
 		pPlayer->mRestorableEquipment.Delete(); // Delete old, just in case (avoid merging, for now)
 		CRestorablePlayerEquipment* pEquipment = new CRestorablePlayerEquipment(pPlayer, false);
 		pPlayer->mRestorableEquipment.Attach(pEquipment);
-		pEquipment->mHealth = mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Health]);
-		pEquipment->mArmor = mainData.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Armor]);
+		pEquipment->mHealth = mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::Health]);
+		pEquipment->mArmor = mainData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::Armor]);
 
 		for (auto& ammo : *mResultDatabase.GetList(PLAYER_DAO_AMMO_COLLECTION_NAME))
 		{
@@ -126,17 +129,11 @@ void CPlayerLoadDAO::HandleCompletion()
 			pEquipment->AddWeapon(weapon.GetString("weapon"), weapon.GetInt("clip1"), weapon.GetInt("clip2"));
 		}
 
-		if (!updateMainData && Q_strcmp(pPlayer->GetPlayerName(),
-			mainData.GetString(gPlayerDatabasePropNames[EPlayerDatabasePropType::Name])) != 0)
-		{
-			DAL().AddDAO(new CPlayersMainDataSaveDAO(pPlayer, pPlayer->GetPlayerName(), EPlayerDatabasePropType::Name));
-		}
-
 		// Override faction/job only if player wasn't explicitly assigned a job during load, for fairness
 		if (pPlayer->mJobName.Get() == NULL_STRING && pPlayer->HasFactionAccess(faction))
 		{
 			pPlayer->mFaction = faction;
-			CUtlString jobName = mainData.GetString(gPlayerDatabasePropNames[EPlayerDatabasePropType::Job]);
+			CUtlString jobName = mainData.GetString(gPlayerDBPropNames[EPlayerDBPropType::Job]);
 			pPlayer->mJobName = MAKE_STRING(jobName);
 			auto& jobs = HL2RPRules()->mJobByName[faction];
 			int index = pPlayer->CheckCurrentJobAccess();
@@ -161,13 +158,12 @@ void CPlayerLoadDAO::HandleCompletion()
 		if (pPlayer->mModelGroup.Get() == NULL_STRING)
 		{
 			auto& models = HL2RPRules()->mPlayerModelsByGroup;
-			int index = models.Find(mainData.GetString(gPlayerDatabasePropNames[EPlayerDatabasePropType::ModelGroup]));
+			int index = models.Find(mainData.GetString(gPlayerDBPropNames[EPlayerDBPropType::ModelGroup]));
 
 			if (models.IsValidIndex(index) && pPlayer->HasModelGroupAccess(index))
 			{
 				// Search last player model in the registry, to keep if possible. Otherwise, set a random one.
-				int aliasIndex = models[index]->Find(mainData
-					.GetString(gPlayerDatabasePropNames[EPlayerDatabasePropType::ModelAlias]));
+				int aliasIndex = models[index]->Find(mainData.GetString(gPlayerDBPropNames[EPlayerDBPropType::ModelAlias]));
 
 				if (!models[index]->IsValidIndex(aliasIndex))
 				{
@@ -180,14 +176,22 @@ void CPlayerLoadDAO::HandleCompletion()
 
 #ifdef HL2RP_LEGACY
 		pPlayer->mLearnedHUDHints.SetFlag(mainData
-			.GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::LearnedHUDHints]));
+			.GetInt(gPlayerDBPropNames[EPlayerDBPropType::LearnedHUDHints]));
 #endif // HL2RP_LEGACY
 	}
 
 	if (updateMainData)
 	{
-		DAL().AddDAO(new CPlayersMainDataSaveDAO(pPlayer));
+		DAL().AddDAO(new CPlayersMainDataSaveDAO(pPlayer, curTime));
 		pPlayer->mDatabaseIOFlags.ClearBit(EPlayerDatabaseIOFlag::UpdateMainDataOnLoaded);
+	}
+	else
+	{
+		// Save important initial values without a corresponding DB prop variable
+		auto pDAO = new CPlayersMainDataSaveDAO(pPlayer);
+		pDAO->AddField(curTime, EPlayerDBPropType::LastSeenTime);
+		pDAO->AddField(pPlayer->GetPlayerName(), EPlayerDBPropType::Name);
+		DAL().AddDAO(pDAO);
 	}
 
 	if (!pPlayer->mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsEquipmentSaveDisabled) && pPlayer->IsAlive())
@@ -230,43 +234,43 @@ void CPlayerLoadDAO::HandleCompletion()
 		pPlayer->mFirstSpawnTime + PLAYER_DAO_WELCOME_PRINT_MAX_DELAY, "WelcomePrintThink");
 }
 
-CPlayersMainDataSaveDAO::CPlayersMainDataSaveDAO(CHL2Roleplayer* pPlayer)
+CPlayersMainDataSaveDAO::CPlayersMainDataSaveDAO(CBasePlayer* pPlayer)
 {
-	CRecordNodeDTO* pMainData = CreateRecord(pPlayer);
-	AddField(pMainData, pPlayer->GetPlayerName(), EPlayerDatabasePropType::Name);
-	AddField(pMainData, pPlayer->mSeconds->Get(), EPlayerDatabasePropType::Seconds);
-	AddField(pMainData, (int)pPlayer->mPocket, EPlayerDatabasePropType::Pocket);
-	AddField(pMainData, pPlayer->mCrime->Get(), EPlayerDatabasePropType::Crime);
-	AddField(pMainData, pPlayer->mFaction->Get(), EPlayerDatabasePropType::Faction);
-	AddField(pMainData, pPlayer->mJobName.Get(), EPlayerDatabasePropType::Job);
-	AddField(pMainData, pPlayer->mModelGroup.Get(), EPlayerDatabasePropType::ModelGroup);
-	AddField(pMainData, pPlayer->mModelAlias.Get(), EPlayerDatabasePropType::ModelAlias);
-	AddField(pMainData, pPlayer->mAccessFlags.Get(), EPlayerDatabasePropType::AccessFlags);
-	AddField(pMainData, pPlayer->mMiscFlags.Get(), EPlayerDatabasePropType::MiscFlags);
-	AddField(pMainData, pPlayer->mLearnedHUDHints.Get(), EPlayerDatabasePropType::LearnedHUDHints);
-
-	if (!pPlayer->mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsEquipmentSaveDisabled) && pPlayer->IsAlive())
-	{
-		AddField(pMainData, pPlayer->GetHealth(), EPlayerDatabasePropType::Health);
-		AddField(pMainData, pPlayer->ArmorValue(), EPlayerDatabasePropType::Armor);
-	}
-}
-
-CPlayersMainDataSaveDAO::CPlayersMainDataSaveDAO(CBasePlayer* pPlayer,
-	const SUtlField& field, EPlayerDatabasePropType type)
-{
-	AddField(CreateRecord(pPlayer), field, type);
-}
-
-CRecordNodeDTO* CPlayersMainDataSaveDAO::CreateRecord(CBasePlayer* pPlayer)
-{
-	return mSaveDatabase.CreateCollection(PLAYER_DAO_MAIN_COLLECTION_NAME)
+	mpMainData = mSaveDatabase.CreateCollection(PLAYER_DAO_MAIN_COLLECTION_NAME)
 		->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, pPlayer->GetSteamIDAsUInt64());
 }
 
-void CPlayersMainDataSaveDAO::AddField(CRecordNodeDTO* pMainData, const SUtlField& field, EPlayerDatabasePropType type)
+CPlayersMainDataSaveDAO::CPlayersMainDataSaveDAO(CHL2Roleplayer* pPlayer, long curTime) : CPlayersMainDataSaveDAO(pPlayer)
 {
-	pMainData->AddNormalField(gPlayerDatabasePropNames[type], field);
+	AddField(pPlayer->GetPlayerName(), EPlayerDBPropType::Name);
+	AddField(curTime, EPlayerDBPropType::LastSeenTime);
+	AddField(pPlayer->mSeconds->Get(), EPlayerDBPropType::Seconds);
+	AddField((int)pPlayer->mPocket, EPlayerDBPropType::Pocket);
+	AddField(pPlayer->mCrime->Get(), EPlayerDBPropType::Crime);
+	AddField(pPlayer->mFaction->Get(), EPlayerDBPropType::Faction);
+	AddField(pPlayer->mJobName.Get(), EPlayerDBPropType::Job);
+	AddField(pPlayer->mModelGroup.Get(), EPlayerDBPropType::ModelGroup);
+	AddField(pPlayer->mModelAlias.Get(), EPlayerDBPropType::ModelAlias);
+	AddField(pPlayer->mAccessFlags.Get(), EPlayerDBPropType::AccessFlags);
+	AddField(pPlayer->mMiscFlags.Get(), EPlayerDBPropType::MiscFlags);
+	AddField(pPlayer->mLearnedHUDHints.Get(), EPlayerDBPropType::LearnedHUDHints);
+
+	if (!pPlayer->mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsEquipmentSaveDisabled) && pPlayer->IsAlive())
+	{
+		AddField(pPlayer->GetHealth(), EPlayerDBPropType::Health);
+		AddField(pPlayer->ArmorValue(), EPlayerDBPropType::Armor);
+	}
+}
+
+CPlayersMainDataSaveDAO::CPlayersMainDataSaveDAO(CBasePlayer* pPlayer, const SUtlField& field, EPlayerDBPropType type)
+	: CPlayersMainDataSaveDAO(pPlayer)
+{
+	AddField(field, type);
+}
+
+void CPlayersMainDataSaveDAO::AddField(const SUtlField& field, EPlayerDBPropType type)
+{
+	mpMainData->AddNormalField(gPlayerDBPropNames[type], field);
 }
 
 CPlayersAmmunitionSaveDAO::CPlayersAmmunitionSaveDAO(CBasePlayer* pPlayer, int index, int count)
@@ -294,18 +298,17 @@ CPlayersWeaponsSaveDAO::CPlayersWeaponsSaveDAO(CBasePlayer* pPlayer, CBaseCombat
 	}
 }
 
-COfflinePlayerRefundDAO::COfflinePlayerRefundDAO(uint64 steamIdNumber, int amount)
-	: mSteamIdNumber(steamIdNumber), mAmount(amount)
+COfflinePlayerRefundDAO::COfflinePlayerRefundDAO(uint64 steamIdNum, int amount) : mSteamIdNum(steamIdNum), mAmount(amount)
 {
 	mLoadDAO.mQueryDatabase.CreateCollection(PLAYER_DAO_MAIN_COLLECTION_NAME)
-		->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, steamIdNumber);
+		->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, steamIdNum);
 }
 
 bool COfflinePlayerRefundDAO::MergeFrom(IDAO* pDAO)
 {
 	COfflinePlayerRefundDAO* pRefundDAO = pDAO->As(this);
 
-	if (pRefundDAO->mSteamIdNumber == mSteamIdNumber)
+	if (pRefundDAO->mSteamIdNum == mSteamIdNum)
 	{
 		mAmount += pRefundDAO->mAmount;
 		return true;
@@ -316,12 +319,16 @@ bool COfflinePlayerRefundDAO::MergeFrom(IDAO* pDAO)
 
 void COfflinePlayerRefundDAO::ExecuteIO(CKeyValuesDriver* pDriver)
 {
-	mLoadDAO.ExecuteIO(pDriver);
-	HandleIOLoad();
-	CSaveDAO::ExecuteIO(pDriver);
+	InternalExecuteIO(pDriver);
 }
 
 void COfflinePlayerRefundDAO::ExecuteIO(ISQLDriver* pDriver)
+{
+	InternalExecuteIO(pDriver);
+}
+
+template<class T>
+void COfflinePlayerRefundDAO::InternalExecuteIO(T* pDriver)
 {
 	mLoadDAO.ExecuteIO(pDriver);
 	HandleIOLoad();
@@ -335,8 +342,8 @@ void COfflinePlayerRefundDAO::HandleIOLoad()
 	if (!pData->IsEmpty())
 	{
 		// TODO: Use bank instead
-		mAmount += pData->Head().GetInt(gPlayerDatabasePropNames[EPlayerDatabasePropType::Pocket]);
-		mSaveDatabase.CreateCollection(PLAYER_DAO_MAIN_COLLECTION_NAME)->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, mSteamIdNumber)
-			->AddNormalField(gPlayerDatabasePropNames[EPlayerDatabasePropType::Pocket], (int)mAmount);
+		mAmount += pData->Head().GetInt(gPlayerDBPropNames[EPlayerDBPropType::Pocket]);
+		mSaveDatabase.CreateCollection(PLAYER_DAO_MAIN_COLLECTION_NAME)->AddIndexField(IDTO_PRIMARY_COLUMN_NAME, mSteamIdNum)
+			->AddNormalField(gPlayerDBPropNames[EPlayerDBPropType::Pocket], (int)mAmount);
 	}
 }

@@ -17,7 +17,7 @@ class CBaseHL2RPRules : public CHL2MPRules
 	DECLARE_CLASS(CBaseHL2RPRules, CHL2MPRules)
 
 public:
-	CUtlPooledStringMap<uint64> mPlayerNameBySteamIdNum;
+	CUtlPooledStringMap<uint64> mPlayerNameById;
 };
 
 class CHL2RPRulesProxy : public CHL2MPGameRulesProxy

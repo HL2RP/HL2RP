@@ -582,19 +582,18 @@ void CPropertyDoorMenu::UpdateItems()
 					UTIL_FormatMoney(mpPlayer, mpProperty->mLastBuyPrice));
 				AddItem(EItemAction::SellHouse, "#HL2RP_Menu_Property_SellHouse");
 
-				if (mpProperty->IsOwner(mpPlayer)
-					&& (int)mpProperty->mGrantedSteamIdNumbers.Count() < gMaxHomeKeysCVar.GetInt())
+				if (mpProperty->IsOwner(mpPlayer) && (int)mpProperty->mGrantedPlayerIds.Count() < gMaxHomeKeysCVar.GetInt())
 				{
 					AddItem(EItemAction::GiveKey, "#HL2RP_Menu_Property_GiveKey");
 				}
 			}
 
-			if (mpProperty->mGrantedSteamIdNumbers.Count() > 0)
+			if (mpProperty->mGrantedPlayerIds.Count() > 0)
 			{
 				AddItem(EItemAction::ViewOrTakeKeys, "#HL2RP_Menu_Property_ViewOrTakeKeys");
 			}
 
-			message.Format("\n- %t: %s", "#HL2RP_Menu_Property_Msg_OwnerID", mpProperty->mOwnerSteamIdNumber);
+			message.Format("\n- %t: %s", "#HL2RP_Menu_Property_Msg_OwnerID", mpProperty->mOwnerId);
 		}
 		else if (mpProperty->mType == EHL2RP_PropertyType::Home && mpPlayer->mPocket >= mpProperty->mPrice
 			&& HL2RPRules()->mDatabaseIOFlags.IsBitSet(EHL2RPDatabaseIOFlag::ArePropertiesLoaded)
@@ -795,12 +794,14 @@ void CPropertyDoorMenu::SelectItem(CItem* pItem)
 				break;
 			}
 
+			long curTime;
+			VCRHook_Time(&curTime);
 			mpPlayer->AddPocket(-mpProperty->mPrice);
 			mpPlayer->mHomes.Insert(mpProperty);
 			mpProperty->mLastBuyPrice = mpProperty->mPrice;
-			mpProperty->mOwnerSteamIdNumber = mpPlayer->GetSteamIDAsUInt64();
-			VCRHook_Time(&mpProperty->mOwnerLastSeenTime);
-			HL2RPRules()->AddPlayerName(mpProperty->mOwnerSteamIdNumber, mpPlayer->GetPlayerName());
+			mpProperty->mOwnerId = mpPlayer->GetSteamIDAsUInt64();
+			HL2RPRules()->AddPlayerLastSeenTime(mpProperty->mOwnerId, curTime);
+			HL2RPRules()->AddPlayerName(mpProperty->mOwnerId, mpPlayer->GetPlayerName());
 			mpProperty->Synchronize();
 			mpPlayer->Print(HUD_PRINTTALK, "#HL2RP_House_Bought",
 				mpProperty->mName, UTIL_FormatMoney(mpPlayer, mpProperty->mPrice));
@@ -833,17 +834,17 @@ void CPropertyDoorMenu::SelectItem(CItem* pItem)
 	case EItemAction::GiveKey:
 	{
 		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer)
-			&& (int)mpProperty->mGrantedSteamIdNumbers.Count() < gMaxHomeKeysCVar.GetInt())
+			&& (int)mpProperty->mGrantedPlayerIds.Count() < gMaxHomeKeysCVar.GetInt())
 		{
 			CPlayerListMenu* pMenu = new CPlayerListMenu(mpPlayer, pItem->mDisplay,
 				"#HL2RP_Menu_Property_GiveKey_Msg", pItem->mAction, false, true);
-			pMenu->SetMessageArgs(gMaxHomeKeysCVar.GetInt() - (int)mpProperty->mGrantedSteamIdNumbers.Count());
+			pMenu->SetMessageArgs(gMaxHomeKeysCVar.GetInt() - (int)mpProperty->mGrantedPlayerIds.Count());
 
 			ForEachRoleplayer([&](CHL2Roleplayer* pTarget)
 			{
 				if (!pTarget->IsBot() && *pTarget->GetNetworkIDString() != '\0' && !mpProperty->HasAccess(pTarget))
 				{
-					pMenu->mSteamIdNumbers.Insert(pTarget->GetSteamIDAsUInt64());
+					pMenu->mSteamIdNums.Insert(pTarget->GetSteamIDAsUInt64());
 				}
 			});
 
@@ -857,7 +858,7 @@ void CPropertyDoorMenu::SelectItem(CItem* pItem)
 		if (ValidateProperty())
 		{
 			CPlayerListMenu* pMenu = new CPlayerListMenu(mpPlayer, pItem->mDisplay, "", pItem->mAction, false, true, true);
-			pMenu->mSteamIdNumbers.CopyFrom(mpProperty->mGrantedSteamIdNumbers);
+			pMenu->mSteamIdNums.CopyFrom(mpProperty->mGrantedPlayerIds);
 			return mpPlayer->SendChildDialog(pMenu);
 		}
 
@@ -978,9 +979,9 @@ void CPropertyDoorMenu::HandleChildNotice(int action, const SUtlField& info)
 		CHL2Roleplayer* pTarget = ToHL2Roleplayer(UTIL_PlayerBySteamID(info.mUInt64));
 
 		if (pTarget != NULL && ValidateProperty() && mpProperty->IsOwner(mpPlayer)
-			&& (int)mpProperty->mGrantedSteamIdNumbers.Count() < gMaxHomeKeysCVar.GetInt())
+			&& (int)mpProperty->mGrantedPlayerIds.Count() < gMaxHomeKeysCVar.GetInt())
 		{
-			mpProperty->mGrantedSteamIdNumbers.Insert(info.mUInt64);
+			mpProperty->mGrantedPlayerIds.Insert(info.mUInt64);
 			mpProperty->SendSteamIdGrantToPlayers(info.mUInt64);
 			HL2RPRules()->AddPlayerName(info.mUInt64, pTarget->GetPlayerName());
 			DAL().AddDAO(new CPropertyGrantsSaveDAO(mpProperty, info.mUInt64, true));
@@ -994,11 +995,11 @@ void CPropertyDoorMenu::HandleChildNotice(int action, const SUtlField& info)
 	{
 		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer))
 		{
-			mpProperty->mGrantedSteamIdNumbers.Remove(info.mUInt64);
+			mpProperty->mGrantedPlayerIds.Remove(info.mUInt64);
 			mpProperty->SendSteamIdGrantToPlayers(info.mUInt64, false);
 			DAL().AddDAO(new CPropertyGrantsSaveDAO(mpProperty, info.mUInt64));
 			mpPlayer->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Taken_Issuer",
-				HL2RPRules()->mPlayerNameBySteamIdNum.GetElementOrDefault(info.mUInt64, ""));
+				HL2RPRules()->mPlayerNameById.GetElementOrDefault(info.mUInt64, ""));
 			CHL2Roleplayer* pTarget = ToHL2Roleplayer(UTIL_PlayerBySteamID(info.mUInt64));
 
 			if (pTarget != NULL)

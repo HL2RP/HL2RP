@@ -27,7 +27,6 @@ public:
 		CreateIntColumn("price");
 		CreateIntColumn("lastBuyPrice");
 		AddForeignKey(CreateUInt64Column("ownerId"), PLAYER_DAO_MAIN_COLLECTION_NAME, IDTO_PRIMARY_COLUMN_NAME, false);
-		CreateIntColumn("ownerLastSeenTime");
 		CreateIntColumn("hasZone");
 		CreateTextColumn("zoneTargetName");
 		CreateFloatColumn("zoneX");
@@ -217,8 +216,7 @@ void CPropertiesLoadDAO::HandleCompletion()
 				{
 					pProperty->mPrice = propertyData.GetInt("price");
 					pProperty->mLastBuyPrice = propertyData.GetInt("lastBuyPrice");
-					pProperty->mOwnerSteamIdNumber = propertyData.GetUInt64("ownerId");
-					pProperty->mOwnerLastSeenTime = propertyData.GetInt("ownerLastSeenTime");
+					pProperty->mOwnerId = propertyData.GetUInt64("ownerId");
 				}
 
 				if (propertyData.GetInt("hasZone") > 0)
@@ -242,7 +240,11 @@ void CPropertiesLoadDAO::HandleCompletion()
 
 		for (auto& playerData : *mResultDatabase.GetList(PLAYER_DAO_MAIN_COLLECTION_NAME))
 		{
-			HL2RPRules()->AddPlayerName(playerData.GetUInt64(IDTO_PRIMARY_COLUMN_NAME), playerData.GetString("name"));
+			// NOTE: These operations should be made reusable when new (unrelated) ownership loads are made
+			uint64 grantedId = playerData.GetUInt64(IDTO_PRIMARY_COLUMN_NAME); // Owner or grantee, really
+			HL2RPRules()->AddPlayerName(grantedId, playerData.GetString("name"));
+			HL2RPRules()->AddPlayerLastSeenTime(grantedId,
+				playerData.GetInt(gPlayerDBPropNames[EPlayerDBPropType::LastSeenTime]));
 		}
 
 		for (auto& grantData : *mResultDatabase.GetList(HL2RP_PROPERTY_DAO_GRANT_COLLECTION_NAME))
@@ -251,11 +253,11 @@ void CPropertiesLoadDAO::HandleCompletion()
 			int index = propertyById.Find(grantData.GetInt(HL2RP_PROPERTY_DAO_FOREIGN_COLUMN));
 
 			if (propertyById.IsValidIndex(index) && propertyById[index]->HasOwner()
-				&& propertyById[index]->mOwnerSteamIdNumber != grantedId)
+				&& propertyById[index]->mOwnerId != grantedId)
 			{
-				int grantIndex = propertyById[index]->mGrantedSteamIdNumbers.InsertIfNotFound(grantedId);
+				int grantIndex = propertyById[index]->mGrantedPlayerIds.InsertIfNotFound(grantedId);
 
-				if (propertyById[index]->mGrantedSteamIdNumbers.IsValidIndex(grantIndex))
+				if (propertyById[index]->mGrantedPlayerIds.IsValidIndex(grantIndex))
 				{
 					propertyById[index]->SendSteamIdGrantToPlayers(grantedId);
 				}
@@ -311,13 +313,12 @@ void CPropertiesLoadDAO::HandleCompletion()
 			}
 			else if (pProperty->HasOwner())
 			{
-				CHL2Roleplayer* pOwner = ToHL2Roleplayer(UTIL_PlayerBySteamID(pProperty->mOwnerSteamIdNumber));
+				CHL2Roleplayer* pOwner = ToHL2Roleplayer(UTIL_PlayerBySteamID(pProperty->mOwnerId));
 
 				if (pOwner != NULL)
 				{
 					pOwner->mHomes.Insert(pProperty);
-					VCRHook_Time(&pProperty->mOwnerLastSeenTime);
-					DAL().AddDAO(new CPropertiesSaveDAO(pProperty));
+					pOwner->UpdateOfflineData(); // Needed for safe querying from now on
 				}
 			}
 		}
@@ -358,8 +359,7 @@ CPropertiesSaveDAO::CPropertiesSaveDAO(CHL2RP_Property* pProperty, bool save) : 
 		pPropertyData->AddNormalField("name", pProperty->mName);
 		pPropertyData->AddNormalField("price", (int)pProperty->mPrice);
 		pPropertyData->AddNormalField("lastBuyPrice", (int)pProperty->mLastBuyPrice);
-		pPropertyData->AddNormalField("ownerId", pProperty->HasOwner() ? pProperty->mOwnerSteamIdNumber : SUtlField());
-		pPropertyData->AddNormalField("ownerLastSeenTime", (int)pProperty->mOwnerLastSeenTime);
+		pPropertyData->AddNormalField("ownerId", pProperty->HasOwner() ? pProperty->mOwnerId : SUtlField());
 		pPropertyData->AddNormalField("hasZone", pProperty->mhZone.IsValid());
 		pPropertyData->AddNormalField("zoneTargetName",
 			pProperty->mhZone != NULL ? pProperty->mhZone->GetEntityName() : NULL_STRING);

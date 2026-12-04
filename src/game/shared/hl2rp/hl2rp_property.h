@@ -45,7 +45,6 @@ public:
 
 	SDatabaseId mDatabaseId;
 	const char* mpMapAlias; // Linked map/group
-	long mOwnerLastSeenTime = 0;
 	CHandle<CCityZone> mhZone;
 	Vector mSampleZonePoint = vec3_origin;
 	CAutoLessFuncAdapter<CUtlRBTree<EHANDLE>> mDoors;
@@ -54,8 +53,8 @@ public:
 	EHL2RP_PropertyType mType;
 	char mName[HL2RP_PROPERTY_NAME_SIZE];
 	CPositiveVar<> mPrice, mLastBuyPrice; // mLastBuyPrice ensures safe refunding, in case current sale price has changed
-	uint64 mOwnerSteamIdNumber = 0;
-	CAutoLessFuncAdapter<CUtlRBTree<uint64>> mGrantedSteamIdNumbers; // Additional Steam IDs with "keys" (for homes)
+	uint64 mOwnerId = 0;
+	CAutoLessFuncAdapter<CUtlRBTree<uint64>> mGrantedPlayerIds; // Additional Steam IDs with "keys" (for homes)
 };
 
 class CHL2RP_PropertyDoorData

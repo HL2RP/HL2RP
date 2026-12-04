@@ -134,8 +134,9 @@ public:
 	const char* GetIdealMapAlias(); // Returns the unique map group, if possible, current map otherwise
 	Activity GetBestTranslatedActivity(CBaseCombatCharacter*, Activity, bool weaponActStrict, int& sequence);
 	bool DropMoney(int, CHL2Roleplayer*, bool front); // Returns true if whole amount was dropped, false if not at all
-	void AddPlayerName(uint64, const char*);
+	void AddPlayerName(uint64, const char*); // Inserts and networks a name if given ID isn't registered
 	void SendPlayerName(int index, CRecipientFilter && = CBroadcastRecipientFilter()) HL2RP_FULL_FUNCTION;
+	void AddPlayerLastSeenTime(uint64, long); // Inserts a LST value if given ID isn't registered. NOT to be called from HUDThink.
 
 	CHUDMsgInterceptor mHUDMsgInterceptor;
 	IResponseSystem* mpPlayerResponseSystem;
@@ -143,6 +144,7 @@ public:
 	CPlayerModelsMap mPlayerModelsByGroup;
 	CDefaultGetAdapter<CUtlRBTree<const char*>> mMapGroups;
 	CAutoLessFuncAdapter<CUtlRBTree<EHANDLE>> mWavePolices;
+	CAutoLessFuncAdapter<CUtlMap<uint64, long>> mLastSeenTimeById;
 	CAutoLessFuncAdapter<CUtlRBTree<CHL2RP_Property*>> mProperties;
 	CAutoDeleteAdapter<CUtlMap<const char*, CJobData*>> mJobByName[EFaction::_Count];
 	CAutoDeleteAdapter<CUtlSortVector<SMoneyPropData*, SMoneyPropData::CLess>> mMoneyPropsData;

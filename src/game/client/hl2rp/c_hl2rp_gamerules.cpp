@@ -9,10 +9,10 @@
 
 static void __MsgFunc_HL2RP_SavePlayerName(bf_read& msg)
 {
-	uint64 steamIdNumber = msg.ReadVarInt64();
+	uint64 steamIdNum = msg.ReadVarInt64();
 	char name[MAX_PLAYER_NAME_LENGTH];
 	msg.ReadString(name, sizeof(name));
-	HL2RPRules()->mPlayerNameBySteamIdNum.InsertOrReplace(steamIdNumber, name);
+	HL2RPRules()->mPlayerNameById.InsertOrReplace(steamIdNum, name);
 }
 
 static void __MsgFunc_HL2RP_PropertyUpdated(bf_read& msg)
@@ -40,11 +40,11 @@ static void __MsgFunc_HL2RP_PropertyUpdated(bf_read& msg)
 	propertyById[index]->mType = (EHL2RP_PropertyType)msg.ReadByte();
 	msg.ReadString(propertyById[index]->mName, sizeof(propertyById[index]->mName));
 	propertyById[index]->mPrice = msg.ReadLong();
-	propertyById[index]->mOwnerSteamIdNumber = msg.ReadVarInt64();
+	propertyById[index]->mOwnerId = msg.ReadVarInt64();
 
 	if (!propertyById[index]->HasOwner())
 	{
-		propertyById[index]->mGrantedSteamIdNumbers.Purge();
+		propertyById[index]->mGrantedPlayerIds.Purge();
 	}
 }
 
@@ -55,8 +55,8 @@ static void __MsgFunc_HL2RP_PropertyGrantUpdated(bf_read& msg)
 
 	if (propertyById.IsValidIndex(index))
 	{
-		(msg.ReadOneBit() > 0) ? propertyById[index]->mGrantedSteamIdNumbers.InsertIfNotFound(msg.ReadVarInt64())
-			: propertyById[index]->mGrantedSteamIdNumbers.Remove(msg.ReadVarInt64());
+		(msg.ReadOneBit() > 0) ? propertyById[index]->mGrantedPlayerIds.InsertIfNotFound(msg.ReadVarInt64())
+			: propertyById[index]->mGrantedPlayerIds.Remove(msg.ReadVarInt64());
 	}
 }
 
@@ -109,7 +109,7 @@ C_HL2RPRules::C_HL2RPRules()
 
 void C_HL2RPRules::LevelShutdownPostEntity()
 {
-	mPlayerNameBySteamIdNum.Purge();
+	mPlayerNameById.Purge();
 	mPropertyById.PurgeAndDeleteElements();
 	mCityZoneByIndex.Purge();
 }

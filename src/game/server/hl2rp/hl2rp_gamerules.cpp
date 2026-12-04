@@ -771,8 +771,9 @@ void CHL2RPRules::Think()
 
 		FOR_EACH_DICT_FAST(mProperties, i)
 		{
-			if (mProperties[i]->HasOwner() && curTime >= mProperties[i]->mOwnerLastSeenTime + maxInactivitySeconds
-				&& UTIL_PlayerBySteamID(mProperties[i]->mOwnerSteamIdNumber) == NULL)
+			if (mProperties[i]->HasOwner()
+				&& curTime >= mLastSeenTimeById.GetElementOrDefault(mProperties[i]->mOwnerId, 0) + maxInactivitySeconds
+				&& UTIL_PlayerBySteamID(mProperties[i]->mOwnerId) == NULL)
 			{
 				mProperties[i]->Disown(NULL);
 			}
@@ -826,9 +827,12 @@ void CHL2RPRules::ClientCommandKeyValues(edict_t* pClient, KeyValues* pKeyValues
 	BaseClass::ClientCommandKeyValues(pClient, pKeyValues);
 }
 
-void CHL2RPRules::AddPlayerName(uint64 steamIdNumber, const char* pName)
+void CHL2RPRules::AddPlayerName(uint64 steamIdNum, const char* pName)
 {
-	SendPlayerName(mPlayerNameBySteamIdNum.InsertOrReplace(steamIdNumber, pName));
+	if (!mPlayerNameById.HasElement(steamIdNum))
+	{
+		SendPlayerName(mPlayerNameById.Insert(steamIdNum, pName));
+	}
 }
 
 #ifdef HL2RP_FULL
@@ -836,11 +840,19 @@ void CHL2RPRules::SendPlayerName(int index, CRecipientFilter&& filter)
 {
 	filter.MakeReliable();
 	UserMessageBegin(filter, HL2RP_PLAYER_NAME_SAVE_MESSAGE);
-	WRITE_VARINT64(mPlayerNameBySteamIdNum.Key(index));
-	WRITE_STRING(mPlayerNameBySteamIdNum[index]);
+	WRITE_VARINT64(mPlayerNameById.Key(index));
+	WRITE_STRING(mPlayerNameById[index]);
 	MessageEnd();
 }
 #endif // HL2RP_FULL
+
+void CHL2RPRules::AddPlayerLastSeenTime(uint64 steamIdNum, long value)
+{
+	if (!mLastSeenTimeById.HasElement(steamIdNum))
+	{
+		mLastSeenTimeById.Insert(steamIdNum, value);
+	}
+}
 
 void CHL2RPRules::SendDayNightMapTimeLeft(bool useChat)
 {
