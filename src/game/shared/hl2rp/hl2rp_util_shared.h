@@ -25,6 +25,7 @@ struct SUtlField
 
 	SUtlField() : mType(EType::Null) {}
 	SUtlField(int value) : mUInt64(value), mType(EType::Int) {}
+	SUtlField(long value) : SUtlField((int)value) {}
 	SUtlField(uint64 value) : mUInt64(value), mType(EType::UInt64) {}
 	SUtlField(float value) : mFloat(value), mType(EType::Float) {}
 	SUtlField(const char* pValue) : mString(pValue), mType(EType::String) {}

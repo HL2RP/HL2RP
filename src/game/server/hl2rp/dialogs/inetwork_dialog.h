@@ -150,7 +150,7 @@ public:
 	CPlayerListMenu(CHL2Roleplayer*, const char* pTitle, const char* pMessage,
 		int action, bool isAdminOnly = false, bool allowParentThink = false, bool showMissingPlayers = false);
 
-	CAutoLessFuncAdapter<CUtlRBTree<uint64>> mSteamIdNumbers;
+	CAutoLessFuncAdapter<CUtlRBTree<uint64>> mSteamIdNums;
 };
 
 // Confirmation menu which passes the specified action to the parent when clicking 'Accept'; NETWORK_MENU_ACTION_NONE on cancel

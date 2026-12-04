@@ -61,9 +61,10 @@ END_SEND_TABLE()
 LINK_ENTITY_TO_CLASS(info_citizen_start, CServerOnlyPointEntity)
 LINK_ENTITY_TO_CLASS(info_police_start, CServerOnlyPointEntity)
 
-const char* gPlayerDatabasePropNames[EPlayerDatabasePropType::_Count] =
+const char* gPlayerDBPropNames[EPlayerDBPropType::_Count] =
 {
 	"name",
+	"lastSeenTime",
 	"seconds",
 	"pocket",
 	"crime",
@@ -145,9 +146,8 @@ void CHL2Roleplayer::InitialSpawn()
 	{
 		if (properties[i]->IsOwner(this))
 		{
+			UpdateLastSeenTime();
 			mHomes.InsertIfNotFound(properties[i]);
-			VCRHook_Time(&properties[i]->mOwnerLastSeenTime);
-			DAL().AddDAO(new CPropertiesSaveDAO(properties[i]));
 		}
 
 #ifdef HL2RP_FULL
@@ -155,9 +155,9 @@ void CHL2Roleplayer::InitialSpawn()
 		{
 			properties[i]->Synchronize(true, false, CSingleUserRecipientFilter(this));
 
-			FOR_EACH_DICT_FAST(properties[i]->mGrantedSteamIdNumbers, j)
+			FOR_EACH_DICT_FAST(properties[i]->mGrantedSteamIdNums, j)
 			{
-				properties[i]->SendSteamIdGrantToPlayers(properties[i]->mGrantedSteamIdNumbers[j],
+				properties[i]->SendSteamIdGrantToPlayers(properties[i]->mGrantedSteamIdNums[j],
 					true, CSingleUserRecipientFilter(this));
 			}
 		}
@@ -165,7 +165,7 @@ void CHL2Roleplayer::InitialSpawn()
 	}
 
 #ifdef HL2RP_FULL
-	FOR_EACH_MAP_FAST(HL2RPRules()->mPlayerNameBySteamIdNum, i)
+	FOR_EACH_MAP_FAST(HL2RPRules()->mPlayerNameById, i)
 	{
 		HL2RPRules()->SendPlayerName(i, CSingleUserRecipientFilter(this));
 	}
@@ -274,7 +274,7 @@ void CHL2Roleplayer::NetworkVarChanged_m_iHealth()
 {
 	if (!mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsEquipmentSaveDisabled))
 	{
-		OnDatabasePropChanged(GetHealth(), EPlayerDatabasePropType::Health);
+		OnDatabasePropChanged(GetHealth(), EPlayerDBPropType::Health);
 	}
 }
 
@@ -282,7 +282,7 @@ void CHL2Roleplayer::NetworkVarChanged_m_ArmorValue()
 {
 	if (!mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsEquipmentSaveDisabled))
 	{
-		OnDatabasePropChanged(ArmorValue(), EPlayerDatabasePropType::Armor);
+		OnDatabasePropChanged(ArmorValue(), EPlayerDBPropType::Armor);
 	}
 }
 
@@ -338,12 +338,12 @@ IResponseSystem* CHL2Roleplayer::GetResponseSystem()
 void CHL2Roleplayer::SetPlayerName(const char* pName)
 {
 	BaseClass::SetPlayerName(pName);
-	OnDatabasePropChanged(pName, EPlayerDatabasePropType::Name);
-	int index = HL2RPRules()->mPlayerNameBySteamIdNum.Find(GetSteamIDAsUInt64());
+	OnDatabasePropChanged(pName, EPlayerDBPropType::Name);
+	int index = HL2RPRules()->mPlayerNameById.Find(GetSteamIDAsUInt64());
 
-	if (HL2RPRules()->mPlayerNameBySteamIdNum.IsValidIndex(index))
+	if (HL2RPRules()->mPlayerNameById.IsValidIndex(index))
 	{
-		HL2RPRules()->mPlayerNameBySteamIdNum[index] = pName;
+		HL2RPRules()->mPlayerNameById[index] = pName;
 		HL2RPRules()->SendPlayerName(index);
 	}
 }
@@ -510,6 +510,19 @@ void CHL2Roleplayer::UpdateWeaponPosture()
 			SetNextAttack(FLT_MAX);
 			GetActiveWeapon()->WeaponIdle();
 		}
+	}
+}
+
+void CHL2Roleplayer::UpdateLastSeenTime()
+{
+	long curTime;
+	VCRHook_Time(&curTime);
+	OnDatabasePropChanged(curTime, EPlayerDBPropType::LastSeenTime);
+	int index = HL2RPRules()->mLastSeenTimeById.Find(GetSteamIDAsUInt64());
+
+	if (HL2RPRules()->mLastSeenTimeById.IsValidIndex(index))
+	{
+		HL2RPRules()->mLastSeenTimeById[index] = curTime;
 	}
 }
 
@@ -754,13 +767,8 @@ void CHL2Roleplayer::HUDThink()
 		mDialogStack.Tail()->Think();
 	}
 
-	FOR_EACH_DICT_FAST(mHomes, i)
-	{
-		VCRHook_Time(&mHomes[i]->mOwnerLastSeenTime);
-		DAL().AddDAO(new CPropertiesSaveDAO(mHomes[i]));
-	}
-
 	SendMainHUD();
+	UpdateLastSeenTime();
 	SetNextThink(gpGlobals->curtime + HL2_ROLEPLAYER_HUD_THINK_PERIOD, HL2_ROLEPLAYER_HUD_THINK_CONTEXT);
 }
 
@@ -1059,14 +1067,14 @@ void CHL2Roleplayer::Event_Killed(const CTakeDamageInfo& info)
 	mAimInfo.mhMainEntity.Term();
 }
 
-void CHL2Roleplayer::OnDatabasePropChanged(const SUtlField& field, EPlayerDatabasePropType type)
+void CHL2Roleplayer::OnDatabasePropChanged(const SUtlField& field, EPlayerDBPropType type)
 {
 	if (mDatabaseIOFlags.IsBitSet(EPlayerDatabaseIOFlag::IsLoaded))
 	{
 		DAL().AddDAO(new CPlayersMainDataSaveDAO(this, field, type));
 	}
 	// Set to update main data once player loads (except from default health change)
-	else if (type != EPlayerDatabasePropType::Health || field.mInt != 100)
+	else if (type != EPlayerDBPropType::Health || field.mInt != 100)
 	{
 		mDatabaseIOFlags.SetBit(EPlayerDatabaseIOFlag::UpdateMainDataOnLoaded);
 	}

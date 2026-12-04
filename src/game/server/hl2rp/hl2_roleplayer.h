@@ -107,7 +107,7 @@ public:
 	bool IsBot() const OVERRIDE;
 	void ChangeTeam(int = TEAM_INVALID) OVERRIDE;
 	void SetAnimation(PLAYER_ANIM) OVERRIDE;
-	void OnDatabasePropChanged(const SUtlField&, EPlayerDatabasePropType) OVERRIDE;
+	void OnDatabasePropChanged(const SUtlField&, EPlayerDBPropType) OVERRIDE;
 
 	void PrintWelcomeInfo();
 	void OnDisconnect();
@@ -118,6 +118,7 @@ public:
 	bool HasModelGroupAccess(int groupIndex, int fallbackType = -1); // Checks access to a specific group or type
 	void ChangeFaction(int, string_t newJobName = NULL_STRING);
 	void SetModel(int groupIndex, int aliasIndex);
+	void UpdateLastSeenTime(); // Saves the current time in the DB and updates it in the HL2RPRules map, if ID key already exists
 	void LocalPrint(int type, const char* pText, const char* pArg = "") HL2RP_LEGACY_FUNCTION;
 	void LocalDisplayHUDHint(EPlayerHUDHintType, const char* pToken,
 		const char* pArg1 = "", const char* pArg2 = "") HL2RP_LEGACY_FUNCTION;
@@ -134,10 +135,10 @@ public:
 	void RewindDialogStack(int endIndex, const char* pCancelReason = ""); // Kills dialogs up to endIndex (inclusive) from tail, handling cancellations
 
 	float mFirstSpawnTime;
-	CPlayerDatabaseNetworkProp(string_t, mJobName, EPlayerDatabasePropType::Job);
-	CPlayerDatabaseProp(string_t, mModelGroup, EPlayerDatabasePropType::ModelGroup);
-	CPlayerDatabaseProp(string_t, mModelAlias, EPlayerDatabasePropType::ModelAlias);
-	CPlayerDatabaseProp(CBitFlags<>, mLearnedHUDHints, EPlayerDatabasePropType::LearnedHUDHints);
+	CPlayerDatabaseNetworkProp(string_t, mJobName, EPlayerDBPropType::Job);
+	CPlayerDatabaseProp(string_t, mModelGroup, EPlayerDBPropType::ModelGroup);
+	CPlayerDatabaseProp(string_t, mModelAlias, EPlayerDBPropType::ModelAlias);
+	CPlayerDatabaseProp(CBitFlags<>, mLearnedHUDHints, EPlayerDBPropType::LearnedHUDHints);
 	CPlainAutoPtr<CRestorablePlayerEquipment> mRestorableEquipment;
 	SPlayerAimInfo mAimInfo;
 	CAutoLessFuncAdapter<CUtlRBTree<CHL2RP_Property*>> mHomes;
@@ -147,6 +148,6 @@ public:
 	bool mIsWeaponManuallyLowered : 1;
 };
 
-extern const char* gPlayerDatabasePropNames[];
+extern const char* gPlayerDBPropNames[];
 
 #endif // !HL2_ROLEPLAYER_H

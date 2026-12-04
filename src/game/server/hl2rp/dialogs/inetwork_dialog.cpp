@@ -409,22 +409,22 @@ void CPlayerListMenu::UpdateItems()
 
 	if (mShowMissingPlayers)
 	{
-		FOR_EACH_DICT_FAST(mSteamIdNumbers, i)
+		FOR_EACH_DICT_FAST(mSteamIdNums, i)
 		{
 			CBasePlayer* pPlayer;
 			const char* pPlayerName = "";
-			int index = HL2RPRules()->mPlayerNameBySteamIdNum.Find(mSteamIdNumbers[i]);
+			int index = HL2RPRules()->mPlayerNameById.Find(mSteamIdNums[i]);
 
-			if (HL2RPRules()->mPlayerNameBySteamIdNum.IsValidIndex(index))
+			if (HL2RPRules()->mPlayerNameById.IsValidIndex(index))
 			{
-				pPlayerName = HL2RPRules()->mPlayerNameBySteamIdNum[index];
+				pPlayerName = HL2RPRules()->mPlayerNameById[index];
 			}
-			else if ((pPlayer = UTIL_PlayerBySteamID(mSteamIdNumbers[i])) != NULL)
+			else if ((pPlayer = UTIL_PlayerBySteamID(mSteamIdNums[i])) != NULL)
 			{
 				pPlayerName = pPlayer->GetPlayerName();
 			}
 
-			AddItem(0, pPlayerName, mSteamIdNumbers[i]);
+			AddItem(0, pPlayerName, mSteamIdNums[i]);
 		}
 
 		return;
@@ -432,11 +432,11 @@ void CPlayerListMenu::UpdateItems()
 
 	ForEachRoleplayer([&](CBasePlayer* pPlayer)
 	{
-		uint64 steamIdNumber = pPlayer->GetSteamIDAsUInt64();
+		uint64 steamIdNum = pPlayer->GetSteamIDAsUInt64();
 
-		if (mSteamIdNumbers.HasElement(steamIdNumber))
+		if (mSteamIdNums.HasElement(steamIdNum))
 		{
-			AddItem(0, pPlayer->GetPlayerName(), steamIdNumber);
+			AddItem(0, pPlayer->GetPlayerName(), steamIdNum);
 		}
 	});
 }

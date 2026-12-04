@@ -67,7 +67,7 @@ bool CHL2RP_Property::Disown(CHL2Roleplayer* pIssuer)
 	// NOTE: When pIssuer is NULL, the request should come from auto expiration, which ensures owner is offline
 	if (pIssuer != NULL && !IsOwner(pIssuer))
 	{
-		pOwner = ToHL2Roleplayer(UTIL_PlayerBySteamID(mOwnerSteamIdNumber));
+		pOwner = ToHL2Roleplayer(UTIL_PlayerBySteamID(mOwnerSteamIdNum));
 	}
 
 	if (pOwner != NULL) // NOTE: Success also implies pIssuer is valid, so be calm
@@ -96,9 +96,9 @@ bool CHL2RP_Property::Disown(CHL2Roleplayer* pIssuer)
 	}
 	else
 	{
-		DAL().AddDAO(new COfflinePlayerRefundDAO(mOwnerSteamIdNumber, refund));
-		const char* pOwnerNetworkID = CSteamID::Render(mOwnerSteamIdNumber),
-			* pOwnerName = HL2RPRules()->mPlayerNameBySteamIdNum.GetElementOrDefault(mOwnerSteamIdNumber, "");
+		DAL().AddDAO(new COfflinePlayerRefundDAO(mOwnerSteamIdNum, refund));
+		const char* pOwnerNetworkID = CSteamID::Render(mOwnerSteamIdNum),
+			* pOwnerName = HL2RPRules()->mPlayerNameById.GetElementOrDefault(mOwnerSteamIdNum, "");
 
 		if (pIssuer != NULL)
 		{
@@ -117,10 +117,10 @@ bool CHL2RP_Property::Disown(CHL2Roleplayer* pIssuer)
 			UTIL_FormatMoney(pIssuer, refund), "#HL2RP_House_Refund_Percent", UTIL_FormatPercentage(percent));
 	}
 
-	FOR_EACH_DICT_FAST(mGrantedSteamIdNumbers, i)
+	FOR_EACH_DICT_FAST(mGrantedSteamIdNums, i)
 	{
-		DAL().AddDAO(new CPropertyGrantsSaveDAO(this, mGrantedSteamIdNumbers[i]));
-		CHL2Roleplayer* pGrantee = ToHL2Roleplayer(UTIL_PlayerBySteamID(mGrantedSteamIdNumbers[i]));
+		DAL().AddDAO(new CPropertyGrantsSaveDAO(this, mGrantedSteamIdNums[i]));
+		CHL2Roleplayer* pGrantee = ToHL2Roleplayer(UTIL_PlayerBySteamID(mGrantedSteamIdNums[i]));
 
 		if (pGrantee != NULL)
 		{
@@ -136,8 +136,8 @@ bool CHL2RP_Property::Disown(CHL2Roleplayer* pIssuer)
 		}
 	}
 
-	mOwnerSteamIdNumber = mOwnerLastSeenTime = 0;
-	mGrantedSteamIdNumbers.Purge();
+	mOwnerSteamIdNum = 0;
+	mGrantedSteamIdNums.Purge();
 	Synchronize();
 	return true;
 }
@@ -154,7 +154,7 @@ void CHL2RP_Property::Synchronize(bool create, bool save, CRecipientFilter&& fil
 		WRITE_BYTE(mType);
 		WRITE_STRING(mName);
 		WRITE_LONG(mPrice);
-		WRITE_VARINT64(mOwnerSteamIdNumber);
+		WRITE_VARINT64(mOwnerSteamIdNum);
 	}
 
 	MessageEnd();
@@ -167,13 +167,13 @@ void CHL2RP_Property::Synchronize(bool create, bool save, CRecipientFilter&& fil
 }
 
 #ifdef HL2RP_FULL
-void CHL2RP_Property::SendSteamIdGrantToPlayers(uint64 steamIdNumber, bool grant, CRecipientFilter&& filter)
+void CHL2RP_Property::SendSteamIdGrantToPlayers(uint64 steamIdNum, bool grant, CRecipientFilter&& filter)
 {
 	filter.MakeReliable();
 	UserMessageBegin(filter, HL2RP_PROPERTY_GRANT_UPDATE_USER_MESSAGE);
 	WRITE_LONG(mDatabaseId);
 	WRITE_BOOL(grant);
-	WRITE_VARINT64(steamIdNumber);
+	WRITE_VARINT64(steamIdNum);
 	MessageEnd();
 }
 #endif // HL2RP_FULL

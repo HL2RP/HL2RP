@@ -34,7 +34,7 @@
 
 #define CPlayerEmbeddedMoneyProp(enumValue) \
 	CNetworkVarEmbedded(CPlayerMoney, m##enumValue); \
-	int Add##enumValue(int amount) { return AddMoney(amount, m##enumValue, EPlayerDatabasePropType::enumValue); }
+	int Add##enumValue(int amount) { return AddMoney(amount, m##enumValue, EPlayerDBPropType::enumValue); }
 
 template<class T, typename S>
 struct SPlayerDatabasePropProxyBase
@@ -88,9 +88,10 @@ SCOPED_ENUM(EPlayerDatabaseIOFlag,
 	IsEquipmentSaveDisabled // Active while restorable equipment exists
 )
 
-// NOTE: These values must have a matching string at gPlayerDatabasePropNames
-SCOPED_ENUM(EPlayerDatabasePropType,
+// NOTE: These values must have a matching string at gPlayerDBPropNames
+SCOPED_ENUM(EPlayerDBPropType,
 	Name,
+	LastSeenTime,
 	Seconds,
 	Pocket,
 	Crime,
@@ -171,9 +172,9 @@ class CBaseHL2Roleplayer : public CHL2RPCharacter<CHL2MP_Player>
 {
 	DECLARE_CLASS(CBaseHL2Roleplayer, CHL2RPCharacter)
 
-	virtual void OnDatabasePropChanged(const SUtlField&, EPlayerDatabasePropType) {}
+	virtual void OnDatabasePropChanged(const SUtlField&, EPlayerDBPropType) {}
 
-	int AddMoney(int, CPlayerMoney&, EPlayerDatabasePropType); // Plays sound, handles variations. Returns applied delta (overflow-safe).
+	int AddMoney(int, CPlayerMoney&, EPlayerDBPropType); // Plays sound, handles variations. Returns applied delta (overflow-safe).
 
 public:
 	bool IsAdmin(int minAccessFlag = EPlayerAccessFlag::Admin);
@@ -190,12 +191,12 @@ public:
 	CNetworkVar(bool, mIsInStickyWalkMode);
 	CNetworkArray(CHandle<CCityZone>, mZonesWithin, ECityZoneType::_Count);
 	CPlayerNetworkProp(CBitFlags<>, mDatabaseIOFlags);
-	CPlayerDatabaseNetworkProp(int, mSeconds, EPlayerDatabasePropType::Seconds);
+	CPlayerDatabaseNetworkProp(int, mSeconds, EPlayerDBPropType::Seconds);
 	CPlayerEmbeddedMoneyProp(Pocket);
-	CPlayerDatabaseNetworkProp(int, mCrime, EPlayerDatabasePropType::Crime);
-	CPlayerDatabaseNetworkProp(int, mFaction, EPlayerDatabasePropType::Faction);
-	CPlayerDatabaseNetworkProp(CBitFlags<>, mAccessFlags, EPlayerDatabasePropType::AccessFlags);
-	CPlayerDatabaseNetworkProp(CBitFlags<>, mMiscFlags, EPlayerDatabasePropType::MiscFlags);
+	CPlayerDatabaseNetworkProp(int, mCrime, EPlayerDBPropType::Crime);
+	CPlayerDatabaseNetworkProp(int, mFaction, EPlayerDBPropType::Faction);
+	CPlayerDatabaseNetworkProp(CBitFlags<>, mAccessFlags, EPlayerDBPropType::AccessFlags);
+	CPlayerDatabaseNetworkProp(CBitFlags<>, mMiscFlags, EPlayerDBPropType::MiscFlags);
 
 protected:
 	void Spawn() OVERRIDE;

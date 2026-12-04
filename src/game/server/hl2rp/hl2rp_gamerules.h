@@ -134,14 +134,19 @@ public:
 	const char* GetIdealMapAlias(); // Returns the unique map group, if possible, current map otherwise
 	Activity GetBestTranslatedActivity(CBaseCombatCharacter*, Activity, bool weaponActStrict, int& sequence);
 	bool DropMoney(int, CHL2Roleplayer*, bool front); // Returns true if whole amount was dropped, false if not at all
-	void AddPlayerName(uint64, const char*);
+	void AddPlayerName(uint64, const char*, bool allowReplace = true); // NOTE: allowReplace must be disabled during ownership DB loads, for security
 	void SendPlayerName(int index, CRecipientFilter && = CBroadcastRecipientFilter()) HL2RP_FULL_FUNCTION;
+
+	// Inserts a LST value if given ID isn't registered. To be called outside player contexts (e.g. during ownership DB loads).
+	// Otherwise, CHL2Roleplayer::UpdateLastSeenTime MUST be used instead, to sync with the current time.
+	void InsertInitialLastSeenTime(uint64, long);
 
 	CHUDMsgInterceptor mHUDMsgInterceptor;
 	IResponseSystem* mpPlayerResponseSystem;
 	CBitFlags<> mDatabaseIOFlags;
 	CPlayerModelsMap mPlayerModelsByGroup;
 	CDefaultGetAdapter<CUtlRBTree<const char*>> mMapGroups;
+	CDefaultGetAdapter<CUtlMap<uint64, long>> mLastSeenTimeById;
 	CAutoLessFuncAdapter<CUtlRBTree<EHANDLE>> mWavePolices;
 	CAutoLessFuncAdapter<CUtlRBTree<CHL2RP_Property*>> mProperties;
 	CAutoDeleteAdapter<CUtlMap<const char*, CJobData*>> mJobByName[EFaction::_Count];

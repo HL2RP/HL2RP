@@ -66,12 +66,12 @@ CHL2RP_Property::CHL2RP_Property(const char* pMapAlias, int type) : mType((EHL2R
 
 bool CHL2RP_Property::HasOwner()
 {
-	return (mOwnerSteamIdNumber > 0);
+	return (mOwnerSteamIdNum > 0);
 }
 
 bool CHL2RP_Property::IsOwner(CBasePlayer* pPlayer)
 {
-	return (mOwnerSteamIdNumber == pPlayer->GetSteamIDAsUInt64());
+	return (mOwnerSteamIdNum == pPlayer->GetSteamIDAsUInt64());
 }
 
 bool CHL2RP_Property::HasAccess(CHL2Roleplayer* pPlayer, bool forLockingDoors)
@@ -81,7 +81,7 @@ bool CHL2RP_Property::HasAccess(CHL2Roleplayer* pPlayer, bool forLockingDoors)
 	case EHL2RP_PropertyType::Home:
 	{
 		return (IsOwner(pPlayer) || (forLockingDoors ?
-			mGrantedSteamIdNumbers.HasElement(pPlayer->GetSteamIDAsUInt64()) : pPlayer->IsAdmin()));
+			mGrantedSteamIdNums.HasElement(pPlayer->GetSteamIDAsUInt64()) : pPlayer->IsAdmin()));
 	}
 	case EHL2RP_PropertyType::Combine:
 	{
@@ -114,8 +114,8 @@ void CHL2RP_PropertyDoorData::GetHUDInfo(CBaseEntity* pDoor, CHL2Roleplayer* pPl
 			}
 			else if (pProperty->HasOwner())
 			{
-				text.Format("%t: %s\n", "#HL2RP_House_Owner_Other", HL2RPRules()->mPlayerNameBySteamIdNum
-					.GetElementOrDefault(pProperty->mOwnerSteamIdNumber, ""));
+				text.Format("%t: %s\n", "#HL2RP_House_Owner_Other", HL2RPRules()->mPlayerNameById
+					.GetElementOrDefault(pProperty->mOwnerSteamIdNum, ""));
 			}
 			else
 			{

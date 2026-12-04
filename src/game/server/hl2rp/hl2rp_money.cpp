@@ -254,7 +254,7 @@ void CMoneyProp::Use(CBaseEntity* pActivator, CBaseEntity*, USE_TYPE type, float
 	}
 }
 
-int CBaseHL2Roleplayer::AddMoney(int amount, CPlayerMoney& money, EPlayerDatabasePropType type)
+int CBaseHL2Roleplayer::AddMoney(int amount, CPlayerMoney& money, EPlayerDBPropType type)
 {
 	if (amount != 0)
 	{

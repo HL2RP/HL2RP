@@ -12,7 +12,7 @@ class CPlayerLoadDAO : public CLoadDAO
 	bool MergeFrom(IDAO*) OVERRIDE;
 	void HandleCompletion() OVERRIDE;
 
-	uint64 mSteamIdNumber;
+	uint64 mSteamIdNum;
 
 public:
 	CPlayerLoadDAO(CBasePlayer*);
@@ -20,12 +20,13 @@ public:
 
 class CPlayersMainDataSaveDAO : public CSaveDAO
 {
-	CRecordNodeDTO* CreateRecord(CBasePlayer*);
-	void AddField(CRecordNodeDTO*, const SUtlField&, EPlayerDatabasePropType);
-
 public:
-	CPlayersMainDataSaveDAO(CHL2Roleplayer*);
-	CPlayersMainDataSaveDAO(CBasePlayer*, const SUtlField&, EPlayerDatabasePropType);
+	CPlayersMainDataSaveDAO() = default;
+	CPlayersMainDataSaveDAO(CHL2Roleplayer*, long curTime);
+	CPlayersMainDataSaveDAO(CBasePlayer*, const SUtlField&, EPlayerDBPropType);
+
+	CRecordNodeDTO* CreateRecord(CBasePlayer*);
+	void AddField(CRecordNodeDTO*, const SUtlField&, EPlayerDBPropType);
 };
 
 class CPlayersAmmunitionSaveDAO : public CSaveDeleteDAO
@@ -47,14 +48,17 @@ class COfflinePlayerRefundDAO : public CSaveDAO
 	void ExecuteIO(CKeyValuesDriver*) OVERRIDE;
 	void ExecuteIO(ISQLDriver*) OVERRIDE;
 
+	template<class T>
+	void InternalExecuteIO(T* pDriver);
+
 	void HandleIOLoad();
 
 	CLoadDAO mLoadDAO;
-	uint64 mSteamIdNumber;
+	uint64 mSteamIdNum;
 	CPositiveVar<> mAmount;
 
 public:
-	COfflinePlayerRefundDAO(uint64 steamIdNumber, int amount);
+	COfflinePlayerRefundDAO(uint64 steamIdNum, int amount);
 };
 
 #endif // !PLAYER_DAO_H
