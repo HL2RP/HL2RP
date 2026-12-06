@@ -172,6 +172,7 @@ class CPropertyDoorMenu : public CNetworkMenu
 		SetDoorName,
 		GiveKey,
 		ViewOrTakeKeys,
+		TakeKey, // Only used by child notice handling (from sub-nested confirm menu)
 		LockDoor,
 		UnlockDoor,
 		SelectDoor,
@@ -190,6 +191,7 @@ class CPropertyDoorMenu : public CNetworkMenu
 	CHL2RP_Property* mpProperty = NULL;
 	EHANDLE mhDoor;
 	SDatabaseId mPropertyId, mDoorId;
+	CPlayerListMenu* mpKeysMenu = NULL; // For both Give/ViewOrTake keys submenus
 
 public:
 	CPropertyDoorMenu(CHL2Roleplayer*, CBaseEntity*);
@@ -222,7 +224,6 @@ public:
 class CMoneyTransferMenu : public CNetworkMenu
 {
 	void UpdateItems() OVERRIDE;
-	void SelectItem(CItem*) OVERRIDE;
 
 public:
 	CMoneyTransferMenu(CHL2Roleplayer*, const char* pTitle, int action);

@@ -13,7 +13,7 @@
 
 #define DISPENSER_MANAGE_MOVE_STEP_DIST 1.0f
 
-extern ConVar gMaxMapPlayerHomesCVar, gMaxHomeKeysCVar, gHouseRefundPercentCVar;
+extern ConVar gMaxMapPlayerHomesCVar, gHouseRefundPercentCVar;
 
 CMainMenu::CMainMenu(CHL2Roleplayer* pPlayer) : CNetworkMenu(pPlayer, "#HL2RP_Menu_Main_Title")
 {
@@ -337,10 +337,10 @@ void CSettingsMenu::UpdateItems()
 
 	if (mpPlayer->mMiscFlags.IsBitSet(EPlayerMiscFlag::AreMOTDDialogsDisabled))
 	{
-		return AddItem(EItemAction::EnableMOTDDialogs, "#HL2RP_MOTDDialogs_Enable");
+		return AddItem(EItemAction::EnableMOTDDialogs, "#HL2RP_Menu_MOTDDialogs_Enable");
 	}
 
-	AddItem(EItemAction::DisableMOTDDialogs, "#HL2RP_MOTDDialogs_Disable");
+	AddItem(EItemAction::DisableMOTDDialogs, "#HL2RP_Menu_MOTDDialogs_Disable");
 }
 
 void CSettingsMenu::SelectItem(CItem* pItem)
@@ -360,7 +360,7 @@ void CSettingsMenu::SelectItem(CItem* pItem)
 	}
 	case EItemAction::DisableMOTDDialogs:
 	{
-		INetworkDialog* pMenu = new CConfirmMenu(mpPlayer, pItem->mAction, "#HL2RP_MOTDDialogs_Disable_Warning", false);
+		INetworkDialog* pMenu = new CConfirmMenu(mpPlayer, pItem->mAction, "#HL2RP_Menu_MOTDDialogs_Disable_Msg", false);
 		pMenu->SetMessageArgs(PLUGIN_DIALOGS_CVAR_NAME " 1");
 		return mpPlayer->SendChildDialog(pMenu);
 	}
@@ -534,6 +534,7 @@ CPropertyDoorMenu::CPropertyDoorMenu(CHL2Roleplayer* pPlayer, CBaseEntity* pDoor
 void CPropertyDoorMenu::UpdateItems()
 {
 	*mMessage = '\0';
+	mpKeysMenu = NULL;
 	RemoveAllItems();
 	AddItem(EItemAction::SelectDoor, "#HL2RP_Menu_Property_SelectDoor");
 
@@ -576,24 +577,28 @@ void CPropertyDoorMenu::UpdateItems()
 
 		if (mpProperty->HasOwner())
 		{
-			if (mpProperty->HasAccess(mpPlayer, false))
+			bool hasManageAccess = mpProperty->HasAccess(mpPlayer, false); // True if owner/admin, currently
+
+			if (hasManageAccess)
 			{
 				message.Format("\n- %t: %s", "#HL2RP_Menu_Property_PurchasePrice",
 					UTIL_FormatMoney(mpPlayer, mpProperty->mLastBuyPrice));
 				AddItem(EItemAction::SellHouse, "#HL2RP_Menu_Property_SellHouse");
 
-				if (mpProperty->IsOwner(mpPlayer) && (int)mpProperty->mGrantedPlayerIds.Count() < gMaxHomeKeysCVar.GetInt())
+				if (mpProperty->IsOwner(mpPlayer) && mpProperty->GetAvailableHomeKeysCount() > 0)
 				{
 					AddItem(EItemAction::GiveKey, "#HL2RP_Menu_Property_GiveKey");
 				}
 			}
 
-			if (mpProperty->mGrantedPlayerIds.Count() > 0)
+			// Enable view/take keys menu item if having any access level to the Property
+			// (including grantees, which should at least see their home mates for their own security)
+			if ((hasManageAccess || mpProperty->HasAccess(mpPlayer)) && mpProperty->mGrantedPlayerIds.Count() > 0)
 			{
 				AddItem(EItemAction::ViewOrTakeKeys, "#HL2RP_Menu_Property_ViewOrTakeKeys");
 			}
 
-			message.Format("\n- %t: %s", "#HL2RP_Menu_Property_Msg_OwnerID", mpProperty->mOwnerId);
+			message.Format("\n- %t: %s", "#HL2RP_Menu_Property_Msg_OwnerID", CSteamID::Render(mpProperty->mOwnerId));
 		}
 		else if (mpProperty->mType == EHL2RP_PropertyType::Home && mpPlayer->mPocket >= mpProperty->mPrice
 			&& HL2RPRules()->mDatabaseIOFlags.IsBitSet(EHL2RPDatabaseIOFlag::ArePropertiesLoaded)
@@ -814,7 +819,7 @@ void CPropertyDoorMenu::SelectItem(CItem* pItem)
 		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer))
 		{
 			float percent = gHouseRefundPercentCVar.GetFloat();
-			INetworkDialog* pMenu = new CConfirmMenu(mpPlayer, pItem->mAction, "#HL2RP_House_Sell_Warning");
+			INetworkDialog* pMenu = new CConfirmMenu(mpPlayer, pItem->mAction, "#HL2RP_Menu_House_Sell_Msg");
 			pMenu->SetMessageArgs(UTIL_FormatMoney(mpPlayer, mpProperty->mLastBuyPrice * percent / 100.0f),
 				"#HL2RP_House_Refund_Percent", UTIL_FormatPercentage(percent));
 			return mpPlayer->SendChildDialog(pMenu);
@@ -833,33 +838,37 @@ void CPropertyDoorMenu::SelectItem(CItem* pItem)
 	}
 	case EItemAction::GiveKey:
 	{
-		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer)
-			&& (int)mpProperty->mGrantedPlayerIds.Count() < gMaxHomeKeysCVar.GetInt())
+		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer))
 		{
-			CPlayerListMenu* pMenu = new CPlayerListMenu(mpPlayer, pItem->mDisplay,
-				"#HL2RP_Menu_Property_GiveKey_Msg", pItem->mAction, false, true);
-			pMenu->SetMessageArgs(gMaxHomeKeysCVar.GetInt() - (int)mpProperty->mGrantedPlayerIds.Count());
+			int numKeysLeft = mpProperty->GetAvailableHomeKeysCount();
 
-			ForEachRoleplayer([&](CHL2Roleplayer* pTarget)
+			if (numKeysLeft > 0)
 			{
-				if (!pTarget->IsBot() && *pTarget->GetNetworkIDString() != '\0' && !mpProperty->HasAccess(pTarget))
-				{
-					pMenu->mSteamIdNums.Insert(pTarget->GetSteamIDAsUInt64());
-				}
-			});
+				mpKeysMenu = new CPlayerListMenu(mpPlayer, pItem->mDisplay,
+					"#HL2RP_Menu_Property_GiveKey_Msg", pItem->mAction, false, true);
+				mpKeysMenu->SetMessageArgs(numKeysLeft);
 
-			return mpPlayer->SendChildDialog(pMenu);
+				ForEachRoleplayer([&](CHL2Roleplayer* pTarget)
+				{
+					if (!pTarget->IsBot() && *pTarget->GetNetworkIDString() != '\0' && !mpProperty->HasAccess(pTarget))
+					{
+						mpKeysMenu->mSteamIdNums.Insert(pTarget->GetSteamIDAsUInt64());
+					}
+				});
+
+				return mpPlayer->SendChildDialog(mpKeysMenu);
+			}
 		}
 
 		break;
 	}
 	case EItemAction::ViewOrTakeKeys:
 	{
-		if (ValidateProperty())
+		if (ValidateProperty() && (mpPlayer->IsAdmin() || mpProperty->HasAccess(mpPlayer)))
 		{
-			CPlayerListMenu* pMenu = new CPlayerListMenu(mpPlayer, pItem->mDisplay, "", pItem->mAction, false, true, true);
-			pMenu->mSteamIdNums.CopyFrom(mpProperty->mGrantedPlayerIds);
-			return mpPlayer->SendChildDialog(pMenu);
+			mpKeysMenu = new CPlayerListMenu(mpPlayer, pItem->mDisplay, "", pItem->mAction, false, true, true);
+			mpKeysMenu->mSteamIdNums.CopyFrom(mpProperty->mGrantedPlayerIds);
+			return mpPlayer->SendChildDialog(mpKeysMenu);
 		}
 
 		break;
@@ -978,15 +987,21 @@ void CPropertyDoorMenu::HandleChildNotice(int action, const SUtlField& info)
 	{
 		CHL2Roleplayer* pTarget = ToHL2Roleplayer(UTIL_PlayerBySteamID(info.mUInt64));
 
-		if (pTarget != NULL && ValidateProperty() && mpProperty->IsOwner(mpPlayer)
-			&& (int)mpProperty->mGrantedPlayerIds.Count() < gMaxHomeKeysCVar.GetInt())
+		if (pTarget != NULL && ValidateProperty() && mpProperty->IsOwner(mpPlayer))
 		{
-			mpProperty->mGrantedPlayerIds.Insert(info.mUInt64);
-			mpProperty->SendSteamIdGrantToPlayers(info.mUInt64);
-			HL2RPRules()->AddPlayerName(info.mUInt64, pTarget->GetPlayerName());
-			DAL().AddDAO(new CPropertyGrantsSaveDAO(mpProperty, info.mUInt64, true));
-			mpPlayer->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Given", pTarget->GetPlayerName());
-			pTarget->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Received", mpProperty->mName, mpPlayer->GetPlayerName());
+			auto& grantedIds = mpProperty->mGrantedPlayerIds;
+			int numKeysLeft = mpProperty->GetAvailableHomeKeysCount();
+
+			if (numKeysLeft > 0 && grantedIds.IsValidIndex(grantedIds.InsertIfNotFound(info.mUInt64))) // Check for safety, just in case
+			{
+				mpKeysMenu->mSteamIdNums.Remove(info.mUInt64);
+				mpKeysMenu->SetMessageArgs(numKeysLeft - 1); // Update remaining keys count for next display
+				mpProperty->SendSteamIdGrantToPlayers(info.mUInt64);
+				HL2RPRules()->AddPlayerName(info.mUInt64, pTarget->GetPlayerName());
+				DAL().AddDAO(new CPropertyGrantsSaveDAO(mpProperty, info.mUInt64, true));
+				mpPlayer->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Given", pTarget->GetPlayerName());
+				pTarget->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Received", mpProperty->mName, mpPlayer->GetPlayerName());
+			}
 		}
 
 		break;
@@ -995,17 +1010,29 @@ void CPropertyDoorMenu::HandleChildNotice(int action, const SUtlField& info)
 	{
 		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer))
 		{
+			INetworkDialog* pMenu = new CConfirmMenu(mpPlayer,
+				EItemAction::TakeKey, "#HL2RP_Menu_House_TakeKey_Msg", true, info);
+			pMenu->SetMessageArgs(HL2RPRules()->GetPlayerNameOrSteamId(info.mUInt64));
+			mpPlayer->SendChildDialog(pMenu);
+		}
+
+		break;
+	}
+	case EItemAction::TakeKey:
+	{
+		if (ValidateProperty() && mpProperty->IsOwner(mpPlayer))
+		{
+			mpKeysMenu->mSteamIdNums.Remove(info.mUInt64);
 			mpProperty->mGrantedPlayerIds.Remove(info.mUInt64);
 			mpProperty->SendSteamIdGrantToPlayers(info.mUInt64, false);
 			DAL().AddDAO(new CPropertyGrantsSaveDAO(mpProperty, info.mUInt64));
-			mpPlayer->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Taken_Issuer",
-				HL2RPRules()->mPlayerNameById.GetElementOrDefault(info.mUInt64, ""));
+			mpPlayer->Print(HUD_PRINTTALK,
+				"#HL2RP_Property_Key_Taken_Issuer", HL2RPRules()->GetPlayerNameOrSteamId(info.mUInt64));
 			CHL2Roleplayer* pTarget = ToHL2Roleplayer(UTIL_PlayerBySteamID(info.mUInt64));
 
 			if (pTarget != NULL)
 			{
-				pTarget->Print(HUD_PRINTTALK,
-					"#HL2RP_Property_Key_Taken_Target", mpPlayer->GetPlayerName(), mpProperty->mName);
+				pTarget->Print(HUD_PRINTTALK, "#HL2RP_Property_Key_Taken_Target", mpPlayer->GetPlayerName(), mpProperty->mName);
 			}
 		}
 
@@ -1147,7 +1174,7 @@ void COtherPlayerMenu::HandleChildNotice(int action, const SUtlField& info)
 CMoneyTransferMenu::CMoneyTransferMenu(CHL2Roleplayer* pPlayer, const char* pTitle, int action)
 	: CNetworkMenu(pPlayer, pTitle, "#HL2RP_Menu_Amount_Msg", action, false, true)
 {
-
+	mRewindOnParentNotice = false;
 }
 
 void CMoneyTransferMenu::UpdateItems()
@@ -1160,11 +1187,6 @@ void CMoneyTransferMenu::UpdateItems()
 	{
 		AddItem(i, UTIL_FormatMoney(mpPlayer, propsData[i]->mAmount), propsData[i]->mAmount);
 	}
-}
-
-void CMoneyTransferMenu::SelectItem(CItem* pItem)
-{
-	NoticeParent(mAction, pItem->mInfo, false);
 }
 
 CAdminMenu::CAdminMenu(CHL2Roleplayer* pPlayer) : CNetworkMenu(pPlayer, "#HL2RP_Menu_Admin", "", 0, true)

@@ -40,14 +40,15 @@ public:
 	int mStackIndex = -1;
 
 protected:
-	virtual void HandleChildNotice(int action, const SUtlField& info) {}
+	virtual void HandleChildNotice(int action, const SUtlField& info);
 
-	void NoticeParent(int action, const SUtlField& info, bool rewind = true);
+	void NoticeParent(int action, const SUtlField& info);
 
 	CHL2Roleplayer* mpPlayer;
 	char mTitle[NETWORK_DIALOG_TITLE_SIZE], mMessage[NETWORK_DIALOG_MSG_SIZE];
-	bool mIsAdminOnly; // When enabled, dialog automatically kicks ex-admins
 	int mAction; // Action to notify parent on command handle
+	bool mIsAdminOnly; // When enabled, dialog automatically kicks ex-admins
+	bool mRewindOnParentNotice = true; // Rewind to parent dialog when automatically forwarding an action from self
 };
 
 // Simple wrapper for DIALOG_TEXT and DIALOG_MSG types (selected based on 'msg' length)
@@ -157,7 +158,8 @@ public:
 class CConfirmMenu : public CNetworkMenu
 {
 public:
-	CConfirmMenu(CHL2Roleplayer*, int acceptAction, const char* pWarning = "", bool allowParentThink = true);
+	CConfirmMenu(CHL2Roleplayer*, int acceptAction,
+		const char* pWarning = "", bool allowParentThink = true, const SUtlField& acceptInfo = {});
 };
 
 #endif // !INETWORK_DIALOG_H

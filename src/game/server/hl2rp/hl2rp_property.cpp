@@ -31,6 +31,11 @@ CHL2RP_Property::~CHL2RP_Property()
 	UnlinkZone();
 }
 
+int CHL2RP_Property::GetAvailableHomeKeysCount()
+{
+	return (gMaxHomeKeysCVar.GetInt() - mGrantedPlayerIds.Count());
+}
+
 void CHL2RP_Property::LinkZone(CCityZone* pZone, const Vector& samplePoint)
 {
 	mhZone = pZone;
@@ -97,17 +102,17 @@ bool CHL2RP_Property::Disown(CHL2Roleplayer* pIssuer)
 	else
 	{
 		DAL().AddDAO(new COfflinePlayerRefundDAO(mOwnerId, refund));
-		const char* pOwnerNetworkID = CSteamID::Render(mOwnerId),
-			* pOwnerName = HL2RPRules()->mPlayerNameById.GetElementOrDefault(mOwnerId, "");
+		const char* pOwnerSteamId = CSteamID::Render(mOwnerId),
+			* pOwnerName = HL2RPRules()->GetPlayerNameOrSteamId(mOwnerId, pOwnerSteamId);
 
 		if (pIssuer != NULL)
 		{
-			UTIL_LogAdminAction(pIssuer, "sold House '%s' from OFFLINE player '%s' (%s)", mName, pOwnerName, pOwnerNetworkID);
+			UTIL_LogAdminAction(pIssuer, "sold House '%s' from OFFLINE player '%s' (%s)", mName, pOwnerName, pOwnerSteamId);
 		}
 		else
 		{
 			DevLog("Automatically sold House '%s' from offline player '%s' (%s) due to inactivity (%i day(s) max.)\n",
-				mName, pOwnerName, pOwnerNetworkID, gMaxHomeInactivityDaysCVar.GetInt());
+				mName, pOwnerName, pOwnerSteamId, gMaxHomeInactivityDaysCVar.GetInt());
 		}
 	}
 

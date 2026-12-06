@@ -17,6 +17,9 @@ class CBaseHL2RPRules : public CHL2MPRules
 	DECLARE_CLASS(CBaseHL2RPRules, CHL2MPRules)
 
 public:
+	// Gets a saved name for an ID in case it exists and isn't empty, or SteamID3 as a fallback (optionally accepting a preloaded one)
+	const char* GetPlayerNameOrSteamId(uint64, const char* pOptSteamId = "");
+
 	CUtlPooledStringMap<uint64> mPlayerNameById;
 };
 

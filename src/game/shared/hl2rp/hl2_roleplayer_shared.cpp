@@ -248,7 +248,7 @@ bool CBaseHL2Roleplayer::GetZoneHUD(CLocalizeFmtStr<>& dest)
 				else if (pProperty->HasOwner())
 				{
 					pToken = "#HL2RP_Zone_Home_Owned_Other";
-					pArg = HL2RPRules()->mPlayerNameById.GetElementOrDefault(pProperty->mOwnerId, "");
+					pArg = HL2RPRules()->GetPlayerNameOrSteamId(pProperty->mOwnerId);
 				}
 			}
 

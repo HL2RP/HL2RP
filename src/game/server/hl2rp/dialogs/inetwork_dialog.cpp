@@ -84,19 +84,30 @@ void INetworkDialog::InitSendData(DIALOG_TYPE& type, KeyValues* pData, bool forM
 	pData->SetString("msg", localizedMessage);
 }
 
-void INetworkDialog::NoticeParent(int action, const SUtlField& info, bool rewind)
+void INetworkDialog::HandleChildNotice(int action, const SUtlField& info)
 {
+	NoticeParent(action, info); // Follow hierarchy by default, to allow centralized handling in desired dialogs from "generic" ones
+}
+
+void INetworkDialog::NoticeParent(int action, const SUtlField& info)
+{
+	auto& stack = mpPlayer->mDialogStack;
+
 	if (mStackIndex > 0)
 	{
-		mpPlayer->mDialogStack[mStackIndex - 1]->HandleChildNotice(action, info);
+		stack[mStackIndex - 1]->HandleChildNotice(action, info);
 
-		if (rewind)
+		if (mRewindOnParentNotice)
 		{
 			return mpPlayer->RewindDialogStack(mStackIndex); // NOTE: Assumes dialog stack hasn't changed, which would make this wrong
 		}
 	}
 
-	Send();
+	// Re-send current dialog only if parent didn't stack a new one during notice handling
+	if (stack.Tail() == this)
+	{
+		Send();
+	}
 }
 
 void CNetworkMsgDialog::InitSendData(DIALOG_TYPE& type, KeyValues* pData, bool forMOTD, bool allowESCHint)
@@ -266,8 +277,8 @@ void CNetworkMenu::InitSendData(DIALOG_TYPE& type, KeyValues* pData, bool forMOT
 			"#HL2RP_Menu_Item_Back", "#HL2RP_Menu_Symbol_Back", forMOTD, "back");
 	}
 
-	OnPreSendDialog(pageStartIndex, pageEndIndex, pData);
 	INetworkDialog::InitSendData(type, pData, forMOTD, allowESCHint && mIsFirstDisplay);
+	OnPreSendDialog(pageStartIndex, pageEndIndex, pData);
 }
 
 void CNetworkMenu::AddItemSendData(KeyValues* pData, int index,
@@ -401,6 +412,7 @@ CPlayerListMenu::CPlayerListMenu(CHL2Roleplayer* pPlayer, const char* pTitle,
 	: CNetworkMenu(pPlayer, pTitle, pMessage, action, isAdminOnly, allowParentThink), mShowMissingPlayers(showMissingPlayers)
 {
 	mShowItemNumbers = true;
+	mRewindOnParentNotice = false;
 }
 
 void CPlayerListMenu::UpdateItems()
@@ -411,17 +423,14 @@ void CPlayerListMenu::UpdateItems()
 	{
 		FOR_EACH_DICT_FAST(mSteamIdNums, i)
 		{
-			CBasePlayer* pPlayer;
-			const char* pPlayerName = "";
-			int index = HL2RPRules()->mPlayerNameById.Find(mSteamIdNums[i]);
+			const char* pPlayerName = HL2RPRules()->mPlayerNameById.GetElementOrDefault<>(mSteamIdNums[i], "");
 
-			if (HL2RPRules()->mPlayerNameById.IsValidIndex(index))
+			if (FStrEq(pPlayerName, ""))
 			{
-				pPlayerName = HL2RPRules()->mPlayerNameById[index];
-			}
-			else if ((pPlayer = UTIL_PlayerBySteamID(mSteamIdNums[i])) != NULL)
-			{
-				pPlayerName = pPlayer->GetPlayerName();
+				// Find and use real player name if non-empty or SteamID3 as a proper fallback
+				CBasePlayer* pPlayer = UTIL_PlayerBySteamID(mSteamIdNums[i]);
+				pPlayerName = (pPlayer != NULL && *pPlayer->GetPlayerName() != '\0') ?
+					pPlayer->GetPlayerName() : CSteamID::Render(mSteamIdNums[i]);
 			}
 
 			AddItem(0, pPlayerName, mSteamIdNums[i]);
@@ -441,6 +450,7 @@ void CPlayerListMenu::UpdateItems()
 	});
 }
 
+// Appends a numbered SteamID3 list for the current page items (player names) to the menu message
 void CPlayerListMenu::OnPreSendDialog(int pageStartIndex, int pageEndIndex, KeyValues* pSendData)
 {
 	CLocalizeFmtCStr localizedMessage(mpPlayer);
@@ -455,16 +465,17 @@ void CPlayerListMenu::OnPreSendDialog(int pageStartIndex, int pageEndIndex, KeyV
 
 	for (int i = pageStartIndex; i < pageEndIndex; ++i)
 	{
-		localizedMessage.Format("\n%s. %s", i - pageStartIndex + 1, mItems[i]->mInfo.ToString().Get());
+		localizedMessage.Format("\n%s. %s", i - pageStartIndex + 1, CSteamID::Render(mItems[i]->mInfo.mUInt64));
 	}
 
 	pSendData->SetString("msg", localizedMessage);
 }
 
-CConfirmMenu::CConfirmMenu(CHL2Roleplayer* pPlayer, int acceptAction, const char* pWarning, bool allowParentThink)
+CConfirmMenu::CConfirmMenu(CHL2Roleplayer* pPlayer, int acceptAction,
+	const char* pWarning, bool allowParentThink, const SUtlField& acceptInfo)
 	: CNetworkMenu(pPlayer, "#GameUI_Confirm", pWarning, NETWORK_MENU_ACTION_FROM_ITEM, false, allowParentThink)
 {
-	AddItem(acceptAction, "#GameUI_Accept");
+	AddItem(acceptAction, "#GameUI_Accept", acceptInfo);
 	AddItem(NETWORK_MENU_ACTION_NONE, "#GameUI_Cancel");
 }
 

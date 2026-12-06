@@ -36,6 +36,7 @@ public:
 
 	~CHL2RP_Property();
 
+	int GetAvailableHomeKeysCount();
 	void LinkZone(CCityZone*, const Vector& samplePoint);
 	void UnlinkZone();
 	void LinkDoor(CBaseEntity*);

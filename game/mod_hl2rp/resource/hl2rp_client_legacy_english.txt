@@ -28,6 +28,7 @@
 		"HL2RP_Far_From_Entity"				"You are too far from the Entity"
 		"HL2RP_House_Bought"				"You've bought House %1 for %2. You can now manage it from the Menu."
 		"HL2RP_House_ForSale"				"This House is for sale. Price: %1"
+		"HL2RP_House_Key_Owned"				"[You've got an access key]"
 		"HL2RP_House_Name"					"House name"
 		"HL2RP_House_Owner_Other"			"This House belongs to"
 		"HL2RP_House_Owner_Self"			"You own this House"

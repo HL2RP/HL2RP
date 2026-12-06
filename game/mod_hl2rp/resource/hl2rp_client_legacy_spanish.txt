@@ -26,6 +26,7 @@
 		"HL2RP_Far_From_Entity"				"Estás demasiado alejado/a de la Entidad"
 		"HL2RP_House_Bought"				"Has comprado la Casa %1 por %2. Ahora puedes gestionarla desde el Menú."
 		"HL2RP_House_ForSale"				"Esta Casa está a la venta. Precio: %1"
+		"HL2RP_House_Key_Owned"				"[Tienes una llave de acceso]"
 		"HL2RP_House_Name"					"Nombre de Casa"
 		"HL2RP_House_Owner_Other"			"Esta Casa pertenece a"
 		"HL2RP_House_Owner_Self"			"Posees esta Casa"

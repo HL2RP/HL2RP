@@ -114,8 +114,12 @@ void CHL2RP_PropertyDoorData::GetHUDInfo(CBaseEntity* pDoor, CHL2Roleplayer* pPl
 			}
 			else if (pProperty->HasOwner())
 			{
-				text.Format("%t: %s\n", "#HL2RP_House_Owner_Other",
-					HL2RPRules()->mPlayerNameById.GetElementOrDefault(pProperty->mOwnerId, ""));
+				text.Format("%t: %s\n", "#HL2RP_House_Owner_Other", HL2RPRules()->GetPlayerNameOrSteamId(pProperty->mOwnerId));
+
+				if (pProperty->HasAccess(pPlayer))
+				{
+					text.Format("%t\n", "#HL2RP_House_Key_Owned");
+				}
 			}
 			else
 			{

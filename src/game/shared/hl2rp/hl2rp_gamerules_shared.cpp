@@ -8,6 +8,7 @@
 #include <hl2rp_gamerules.h>
 #else
 #include <c_hl2rp_gamerules.h>
+#include <steam/steamclientpublic.h>
 #endif // GAME_DLL
 
 #ifdef HL2RP_FULL
@@ -26,6 +27,12 @@ void HL2RP_InitAmmoDefs(CAmmoDef& def)
 CHL2RPRules* HL2RPRules()
 {
 	return static_cast<CHL2RPRules*>(GameRules());
+}
+
+const char* CBaseHL2RPRules::GetPlayerNameOrSteamId(uint64 steamIdNum, const char* pOptSteamId)
+{
+	const char* pName = mPlayerNameById.GetElementOrDefault(steamIdNum, pOptSteamId);
+	return (FStrEq(pName, "") ? CSteamID::Render(steamIdNum) : pName); // Use Render fallback here (unlike above) to save performance when unneeded
 }
 
 ConVar gRegionMaxRadiusCVar("sv_region_max_radius", "350.0", FCVAR_ARCHIVE | FCVAR_NOTIFY | FCVAR_REPLICATED_HL2RP,
